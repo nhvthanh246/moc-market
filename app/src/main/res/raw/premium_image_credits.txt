@@ -1,0 +1,90 @@
+Moc Market - Premium illustration credits
+========================================
+These images illustrate the Premium options of an educational sample catalog.
+They are not verified photographs of actual Premium editions. They do not imply
+endorsement by the manufacturers or photographers. No Standard images were changed.
+
+All files below are in res/drawable-nodpi. Existing Standard filename = the same
+filename without "_premium". All downloaded JPEGs were visually inspected and
+decoded successfully. Wikimedia derivatives are scaled versions only; no
+recoloring, AI editing, watermark removal, or cropping was applied by this project.
+Keep this notice with source and binary distributions. Asset licenses apply only
+to the respective images, not to application code.
+
+Identifier mapping
+------------------
+Product IDs below are MOCK IDs. Backend numeric product/variant IDs are generated
+by PostgreSQL and are NOT assumed to equal mock IDs. Backend bindings use the
+exact seeded SKU plus the corresponding Standard asset filename. Unknown products
+or variants fall back to existing product artwork.
+1 / mock variant 1-b / SP1-CC / backend P01-CC : product_headphones_premium.jpg
+2 / mock variant 2-b / SP2-CC / backend P02-CC : product_tote_bag_premium.jpg
+3 / mock variant 3-b / SP3-CC / backend P03-CC : product_sneakers_premium.jpg
+4 / mock variant 4-b / SP4-CC / backend P04-CC : product_desk_lamp_premium.jpg
+5 / mock variant 5-b / SP5-CC / backend P05-CC : product_camera_premium.jpg
+6 / mock variant 6-b / SP6-CC / backend P06-CC : product_cream_premium.jpg
+7 / mock variant 7-b / SP7-CC / backend P07-CC : product_linen_shirt_premium.jpg
+8 / mock variant 8-b / SP8-CC / backend P08-CC : product_thermos_premium.jpg
+
+product_headphones_premium.jpg
+Source: https://commons.wikimedia.org/wiki/File:Bose_QuietComfort_25_Acoustic_Noise_Cancelling_Headphones.jpg
+Author: Florian Fuchs
+License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+Derivative: Wikimedia 1280px JPEG; 1280 x 960; 111538 bytes.
+Rationale: same Bose over-ear visual identity, separate studio photograph without case.
+
+product_tote_bag_premium.jpg
+Source: https://commons.wikimedia.org/wiki/File:QWSTION-FLAP-TOTE-MEDIUM-ALL-BLACK-FRONT.jpg
+Author: QWSTION
+License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Permission recorded by Wikimedia VRT ticket 2022050910004616.
+Derivative: Wikimedia 960px JPEG; 960 x 960; 49877 bytes.
+Rationale: structured two-handle textile tote on white background, distinct black finish.
+This is a generic sample-catalog illustration, not a claim that the Standard bag is QWSTION.
+
+product_sneakers_premium.jpg
+Source: https://commons.wikimedia.org/wiki/File:Nike_classic.jpg
+Author: inside_loop
+License: CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+Original JPEG, unchanged; 650 x 369; 189862 bytes.
+Rationale: white low-top Nike sneaker, blue Swoosh and side view distinguish it from Standard.
+Resolution exception: source is 650px wide (below preferred 800px); no artificial upscaling.
+
+product_desk_lamp_premium.jpg
+Source: https://commons.wikimedia.org/wiki/File:Anglepoise_Model_90_desk_lamp,_white_(Yaz_Vintage).jpg
+Author: Yaz Vintage (Yusuf Ozcan), yazsanat.com
+License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Derivative: Wikimedia 960px JPEG; 960 x 1200; 276128 bytes.
+Rationale: articulated task lamp, similar arm mechanism, distinct white finish.
+Background exception: photographed against dark furniture rather than a white studio background.
+
+product_camera_premium.jpg
+Source: https://commons.wikimedia.org/wiki/File:Polaroid,_Spirit_600.jpg
+Author: Malopez 21
+License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Derivative: Wikimedia 1280px JPEG; 1280 x 924; 135187 bytes.
+Rationale: same visible Spirit 600 / LM Program identity, separate three-quarter photograph.
+
+product_cream_premium.jpg
+Source: https://unsplash.com/photos/cream-jar-with-open-lid-JB8hxCd1Ai8
+Photographer: Leiada Krozjhen
+License: Unsplash License https://unsplash.com/license
+Image: https://images.unsplash.com/photo-1744309694479-d322305c541a
+Derivative: Unsplash JPEG resize, width 1200, quality 85; 1200 x 1800; 142653 bytes.
+Rationale: open cream jar with visible cream, neutral lighting and distinct pale packaging.
+The source depicts Beekman 1802 body cream; used only as sample generic cream imagery.
+
+product_linen_shirt_premium.jpg
+Source: https://commons.wikimedia.org/wiki/File:Shirt,_mans,_and_three_collars_(AM_1994.23-16).jpg
+Attribution: Auckland Museum
+License: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Derivative: Wikimedia 960px JPEG; 960 x 1438; 284715 bytes.
+Rationale: cream linen long-sleeve shirt on mannequin, distinct pinstripe pattern and collar finish.
+
+product_thermos_premium.jpg
+Source: https://commons.wikimedia.org/wiki/File:A_stainless_steel_thermoflask.jpg
+Author: Shypoetess
+License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Derivative: Wikimedia 960px JPEG; 960 x 1280; 164007 bytes.
+Rationale: portable cylindrical vacuum flask, distinct metallic finish.
+Background exception: indoor tabletop rather than isolated studio background.

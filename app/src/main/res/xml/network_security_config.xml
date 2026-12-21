@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cho phép HTTP (không mã hóa) để gọi backend chạy trên máy tính trong mạng LAN khi demo.
+  Khi triển khai thật phải dùng HTTPS và bỏ cấu hình này.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

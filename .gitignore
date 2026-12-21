@@ -1,0 +1,23 @@
+*.iml
+.gradle
+/local.properties
+.idea/
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Worktree tạm và cài đặt cá nhân của Claude Code
+.claude/worktrees/
+.claude/settings.local.json
+# Skill android-design của bên thứ ba (repo gốc chưa có giấy phép): mỗi người tự cài, không commit
+.claude/skills/android-design/
+.claude/skills/android-design-explore/
