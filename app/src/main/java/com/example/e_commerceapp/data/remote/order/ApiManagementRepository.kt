@@ -53,19 +53,13 @@ class ApiManagementRepository(private val client: ApiClient, private val scope: 
     }
 
     override suspend fun saveCarrier(carrier: ShippingCarrier) {
-        val body = CarrierBody(carrier.name.trim(), carrier.active)
+        check(carrier.name.isNotBlank()) { "Vui lòng nhập tên đơn vị vận chuyển." }
+        val body = CarrierBody(carrier.name.trim())
         if (carrier.id.isBlank()) {
             client.call { api.createCarrier(body) }
         } else {
             client.call { api.updateCarrier(carrierNumber(carrier.id), body) }
         }
-        reload()
-    }
-
-    override suspend fun setCarrierActive(carrierId: String, active: Boolean) {
-        val current = carriers.value.find { item -> item.id == carrierId }
-            ?: throw IllegalStateException("Không tìm thấy đơn vị vận chuyển.")
-        client.call { api.updateCarrier(carrierNumber(carrierId), CarrierBody(current.name, active)) }
         reload()
     }
 

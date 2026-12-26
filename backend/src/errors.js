@@ -14,34 +14,32 @@ const forbidden = (message = 'Bạn không có quyền thực hiện thao tác n
 const notFound = (message = 'Không tìm thấy dữ liệu') => new AppError(404, 'NOT_FOUND', message);
 const conflict = (message) => new AppError(409, 'CONFLICT', message);
 
-// Thông báo dễ hiểu cho các ràng buộc UNIQUE / CHECK trong schema.sql
+// Thông báo dễ hiểu cho các ràng buộc PK / UNIQUE / CHECK trong docs/database/01_schema.sql
 const CONSTRAINT_MESSAGES = {
-  accounts_username_uq: 'Tên đăng nhập đã được sử dụng',
-  accounts_email_uq: 'Email đã được sử dụng',
-  accounts_phone_uq: 'Số điện thoại đã được sử dụng',
-  accounts_email_format: 'Email không hợp lệ',
-  accounts_phone_format: 'Số điện thoại không hợp lệ (9–15 chữ số)',
-  shops_owner_id_key: 'Mỗi tài khoản chỉ được mở một gian hàng',
-  shops_name_key: 'Tên gian hàng đã tồn tại',
-  categories_name_uq: 'Tên danh mục đã tồn tại trong cùng danh mục cha',
-  categories_not_own_parent: 'Danh mục không thể là cha của chính nó',
-  product_variants_sku_key: 'Mã SKU đã tồn tại',
-  product_variants_option_uq: 'Sản phẩm đã có biến thể với màu/size này',
-  product_variants_price_check: 'Giá phải lớn hơn 0',
-  product_variants_stock_quantity_check: 'Tồn kho không được âm',
-  vouchers_code_uq: 'Mã voucher đã tồn tại',
-  vouchers_period_valid: 'Ngày kết thúc phải sau ngày bắt đầu',
-  vouchers_usage_valid: 'Số lượt đã dùng vượt quá giới hạn',
-  vouchers_percent_valid: 'Giảm theo phần trăm không được vượt quá 100',
-  shipping_carriers_name_key: 'Tên đơn vị vận chuyển đã tồn tại',
-  shipments_tracking_code_key: 'Mã vận đơn đã tồn tại',
-  shipments_order_id_key: 'Đơn hàng đã có vận đơn',
-  order_items_rating_check: 'Số sao phải từ 1 đến 5',
-  reviews_comment_check: 'Nội dung bình luận không được để trống',
-  payments_one_success_uq: 'Đơn hàng đã được thanh toán',
+  uq_accounts_username: 'Tên đăng nhập đã được sử dụng',
+  uq_accounts_email: 'Email đã được sử dụng',
+  uq_accounts_phone: 'Số điện thoại đã được sử dụng',
+  pk_addresses: 'Địa chỉ này đã có trong sổ địa chỉ',
+  uq_shops_owner: 'Mỗi tài khoản chỉ được mở một gian hàng',
+  chk_categories_parent: 'Danh mục không thể là cha của chính nó',
+  chk_categories_commission: 'Tỉ lệ hoa hồng phải từ 0 đến 1',
+  uq_variants_sku: 'Mã SKU đã tồn tại',
+  chk_variants_price: 'Giá phải lớn hơn 0',
+  chk_variants_stock: 'Tồn kho không được âm',
+  chk_cart_items_qty: 'Số lượng phải lớn hơn 0',
+  uq_vouchers_code: 'Mã voucher đã tồn tại',
+  chk_vouchers_period: 'Ngày kết thúc phải sau ngày bắt đầu',
+  chk_vouchers_min_order: 'Giá trị đơn tối thiểu không được âm',
+  chk_vouchers_limit: 'Số lượt sử dụng phải lớn hơn 0',
+  chk_vouchers_used: 'Số lượt sử dụng không được nhỏ hơn số lượt đã dùng',
+  chk_vouchers_discount: 'Giá trị giảm phải lớn hơn 0',
+  uq_shipments_name: 'Tên đơn vị vận chuyển đã tồn tại',
+  uq_orders_tracking_code: 'Mã vận đơn đã tồn tại',
+  chk_orders_shipment_required: 'Đơn đang giao phải có đơn vị vận chuyển và mã vận đơn',
+  chk_order_items_rating: 'Số sao phải từ 1 đến 5',
 };
 
-// Tên tiếng Việt của trạng thái đơn
+// Tên tiếng Việt của trạng thái đơn (theo mã trong API)
 const ORDER_STATUS_VI = {
   pending: 'Chờ xác nhận',
   confirmed: 'Đã xác nhận',
@@ -49,19 +47,35 @@ const ORDER_STATUS_VI = {
   delivered: 'Đã giao',
   completed: 'Hoàn thành',
   cancelled: 'Đã hủy',
+  failed: 'Giao thất bại',
 };
 
-// Trigger báo "Không thể chuyển đơn 5 từ shipping sang cancelled" → đổi tên trạng thái sang tiếng Việt
+// Tên tiếng Việt của trạng thái đơn (theo giá trị lưu trong database)
+const DB_ORDER_STATUS_VI = {
+  'Pending confirmation': 'Chờ xác nhận',
+  Confirmed: 'Đã xác nhận',
+  'In Transit': 'Đang giao',
+  Delivered: 'Đã giao',
+  Completed: 'Hoàn thành',
+  Canceled: 'Đã hủy',
+  Failed: 'Giao thất bại',
+};
+const DB_STATUS_PATTERN = new RegExp(Object.keys(DB_ORDER_STATUS_VI).join('|'), 'g');
+
+// Trigger báo "Không thể chuyển đơn 5 từ In Transit sang Canceled"
+// → "Không thể chuyển đơn 5 từ "Đang giao" sang "Đã hủy""
 function translateStatuses(message) {
-  return message.replace(/từ (\w+) sang (\w+)$/, (all, from, to) =>
-    `từ "${ORDER_STATUS_VI[from] || from}" sang "${ORDER_STATUS_VI[to] || to}"`);
+  return message
+    .replace(DB_STATUS_PATTERN, (status) => `"${DB_ORDER_STATUS_VI[status]}"`)
+    .replace(/Thanh toán đã success/, 'Thanh toán đã thành công')
+    .replace(/Thanh toán đã failed/, 'Thanh toán đã thất bại');
 }
 
 // Đổi lỗi PostgreSQL thành AppError. Trả về null nếu không phải lỗi đã biết.
 function fromPgError(err) {
   const known = CONSTRAINT_MESSAGES[err.constraint];
   switch (err.code) {
-    case 'P0001': // RAISE EXCEPTION trong trigger / hàm checkout
+    case 'P0001': // RAISE EXCEPTION trong trigger / function của database
       return new AppError(400, 'BUSINESS_RULE', translateStatuses(err.message));
     case '23001': // restrict_violation (ON DELETE RESTRICT)
       return new AppError(409, 'IN_USE', 'Dữ liệu đang được sử dụng nên không thể xóa');
@@ -102,4 +116,4 @@ function errorHandler(err, req, res, next) {
   });
 }
 
-module.exports = { ORDER_STATUS_VI, AppError, badRequest, unauthorized, forbidden, notFound, conflict, fromPgError, errorHandler };
+module.exports = { ORDER_STATUS_VI, DB_ORDER_STATUS_VI, translateStatuses, AppError, badRequest, unauthorized, forbidden, notFound, conflict, fromPgError, errorHandler };

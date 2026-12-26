@@ -14,7 +14,7 @@ fun buildProductStats(orders: List<Order>): Map<String, ProductStats> {
     val soldByProduct = mutableMapOf<String, Int>()
     for (order in orders) {
         for (item in order.items) {
-            if (order.status != OrderStatus.CANCELLED) {
+            if (order.status != OrderStatus.CANCELLED && order.status != OrderStatus.FAILED) {
                 soldByProduct[item.productId] = (soldByProduct[item.productId] ?: 0) + item.quantity
             }
             val rating = item.rating

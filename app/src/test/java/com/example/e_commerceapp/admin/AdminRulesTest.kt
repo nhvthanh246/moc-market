@@ -86,17 +86,17 @@ class AdminRulesTest {
     @Test
     fun voucherFormBecomesPlatformVoucher() {
         val form = VoucherForm(
-            code = " sale20 ", type = DiscountType.PERCENT, value = "20", maxDiscount = "50000",
+            code = " sale20 ", value = "20000",
             minOrderValue = "", startDate = "2026-12-01", endDate = "2026-12-31", usageLimit = "100"
         )
         val voucher = voucherFromForm(form)
         assertNull(voucher.shopId)
         assertEquals("SALE20", voucher.code)
-        assertEquals(20L, voucher.value)
-        assertEquals(50_000L, voucher.maxDiscount)
+        assertEquals(20_000L, voucher.value)
         assertEquals(0L, voucher.minOrderValue)
         assertEquals(100, voucher.usageLimit)
-        assertNull(voucherFromForm(form.copy(type = DiscountType.FIXED, value = "30000")).maxDiscount)
+        assertEquals(20_000L, voucher.discountFor(150_000))
+        assertEquals(15_000L, voucher.discountFor(15_000))
     }
 
     @Test
@@ -106,16 +106,14 @@ class AdminRulesTest {
         assertThrows(IllegalStateException::class.java) { voucherFromForm(good.copy(value = "abc")) }
         assertThrows(IllegalStateException::class.java) { voucherFromForm(good.copy(usageLimit = "")) }
         assertThrows(IllegalStateException::class.java) { voucherFromForm(good.copy(startDate = "01/12/2026")) }
-        assertThrows(IllegalStateException::class.java) {
-            voucherFromForm(good.copy(type = DiscountType.PERCENT, maxDiscount = "x"))
-        }
+        assertThrows(IllegalStateException::class.java) { voucherFromForm(good.copy(value = "0")) }
         assertThrows(IllegalStateException::class.java) { voucherFromForm(good.copy(usedCount = 10)) }
     }
 
     @Test
     fun editingVoucherKeepsIdAndUsage() {
-        val voucher = Voucher("v-9", "OLD", null, DiscountType.FIXED, 10_000, startDate = "2026-01-01",
-            endDate = "2026-02-01", usageLimit = 10, usedCount = 3, active = false)
+        val voucher = Voucher("v-9", "OLD", null, 10_000, startDate = "2026-01-01",
+            endDate = "2026-02-01", usageLimit = 10, usedCount = 3)
         assertEquals(voucher, voucherFromForm(voucherFormOf(voucher)))
     }
 }

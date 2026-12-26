@@ -7,7 +7,9 @@ data class OrderItem(
     val quantity: Int,
     val productId: String,
     val variantId: String,
-    val rating: Int? = null
+    val rating: Int? = null,
+    val imageUrl: String? = null,
+    val commissionRate: Double? = null
 ) {
     val lineTotal: Long
         get() = unitPrice * quantity
@@ -27,8 +29,7 @@ data class Order(
     val voucherCode: String? = null,
     val paymentMethod: PaymentMethod = PaymentMethod.COD,
     val paymentStatus: PaymentStatus = PaymentStatus.PENDING,
-    val shipment: Shipment? = null,
-    val cancelReason: String? = null
+    val shipment: Shipment? = null
 ) {
     val subtotal: Long
         get() = items.sumOf { item -> item.lineTotal }

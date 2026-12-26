@@ -1,4 +1,5 @@
-// Hỗ trợ test: mỗi file test tạo một database riêng (tên ngẫu nhiên), chạy schema + seed,
+// Hỗ trợ test: mỗi file test tạo một database riêng (tên ngẫu nhiên), chạy 5 file SQL
+// của docs/database (01_schema … 05_indexes) + db/seed.sql,
 // rồi xóa database khi xong. Nhờ vậy test chạy lại bao nhiêu lần cũng cho cùng kết quả.
 //
 // Database server lấy từ TEST_DATABASE_URL (ưu tiên) hoặc DATABASE_URL — chỉ dùng phần
@@ -43,4 +44,9 @@ async function variantBySku(api, sku) {
   throw new Error('Không thấy SKU ' + sku);
 }
 
-module.exports = { startTestApp, stopTestApp, login, variantBySku };
+// Chạy SQL trực tiếp trên database test (để chuẩn bị dữ liệu mà API không có chức năng tương ứng)
+async function sql(text, params) {
+  return require('../src/db').query(text, params);
+}
+
+module.exports = { startTestApp, stopTestApp, login, variantBySku, sql };

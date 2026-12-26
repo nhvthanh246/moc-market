@@ -89,7 +89,7 @@ class ApiAccountRepository(private val client: ApiClient, private val scope: Cor
     }
 
     override suspend fun saveAddress(address: Address) {
-        check(address.recipientName.isNotBlank() && address.line.isNotBlank()) { "Vui lòng nhập người nhận và địa chỉ." }
+        check(address.line.isNotBlank()) { "Vui lòng nhập địa chỉ." }
         if (address.id.isBlank()) {
             client.call { api.addAddress(address.toRequest()) }
         } else {

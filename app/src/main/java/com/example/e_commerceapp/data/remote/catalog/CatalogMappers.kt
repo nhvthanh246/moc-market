@@ -33,7 +33,6 @@ fun ShopDto.toShop(): Shop = Shop(
     id = id.toString(),
     name = name,
     ownerEmail = ownerEmail ?: "",
-    description = description ?: "",
     status = shopStatusOf(status)
 )
 
@@ -49,28 +48,36 @@ fun productStatusAction(status: ProductStatus): String = when (status) {
     ProductStatus.DISCONTINUED -> "discontinue"
 }
 
-fun VariantDto.toVariant(): Variant {
-    val hasColor = !color.isNullOrBlank()
-    return Variant(
-        id = id.toString(),
-        label = if (hasColor) label else size ?: label.ifBlank { DEFAULT_LABEL },
-        price = price,
-        stock = stockQuantity,
-        sku = sku,
-        color = color ?: "",
-        size = if (hasColor) size ?: "" else ""
-    )
-}
+fun VariantDto.toVariant(imageUrl: (String?) -> String? = { it }): Variant = Variant(
+    id = id.toString(),
+    label = label.ifBlank { DEFAULT_LABEL },
+    price = price,
+    stock = stockQuantity,
+    sku = sku,
+    color = color.orEmpty(),
+    size = size.orEmpty(),
+    imageUrl = imageUrl(this.imageUrl)
+)
 
-fun Variant.toBody(sku: String): VariantBody {
-    val colorText = color.trim().ifBlank { null }
-    var sizeText = size.trim().ifBlank { null }
-    val labelText = label.trim()
-    if (colorText == null && sizeText == null && labelText.isNotEmpty() && labelText != DEFAULT_LABEL) {
-        sizeText = labelText
-    }
-    return VariantBody(sku, colorText, sizeText, price, stock, true)
-}
+fun Variant.toBody(image: String?): VariantBody = VariantBody(
+    sku = sku.trim().ifBlank { null },
+    label = label.trim().ifBlank { DEFAULT_LABEL },
+    color = color.trim().ifBlank { null },
+    size = size.trim().ifBlank { null },
+    price = price,
+    stockQuantity = stock,
+    imageUrl = image
+)
+
+fun VariantDto.toBody(stock: Int = stockQuantity): VariantBody = VariantBody(
+    sku = sku.ifBlank { null },
+    label = label.ifBlank { DEFAULT_LABEL },
+    color = color?.ifBlank { null },
+    size = size?.ifBlank { null },
+    price = price,
+    stockQuantity = stock,
+    imageUrl = imageUrl
+)
 
 fun ProductDto.toProduct(imageUrl: (String?) -> String?): Product = Product(
     id = id.toString(),
@@ -80,7 +87,7 @@ fun ProductDto.toProduct(imageUrl: (String?) -> String?): Product = Product(
     imageRes = R.drawable.app_logo,
     description = description ?: "",
     rating = avgRating?.let { value -> String.format(Locale.US, "%.1f", value) } ?: "",
-    variants = variants.filter { variant -> variant.isActive }.map { variant -> variant.toVariant() },
+    variants = variants.map { variant -> variant.toVariant(imageUrl) },
     categoryId = categoryId.toString(),
     shopId = shopId.toString(),
     status = productStatusOf(status),
@@ -106,30 +113,19 @@ fun VoucherDto.toVoucher(): Voucher = Voucher(
     id = id.toString(),
     code = code,
     shopId = shopId?.toString(),
-    type = if (discountType == "percent") DiscountType.PERCENT else DiscountType.FIXED,
     value = discountValue,
-    maxDiscount = maxDiscount,
     minOrderValue = minOrderValue,
     startDate = isoToDate(startAt),
     endDate = isoToDate(endAt),
     usageLimit = usageLimit,
-    usedCount = usedCount,
-    active = isActive
+    usedCount = usedCount
 )
 
-fun Voucher.toBody(refundUsageOnCancel: Boolean = true): VoucherBody = VoucherBody(
+fun Voucher.toBody(): VoucherBody = VoucherBody(
     code = code.trim().uppercase(),
-    discountType = if (type == DiscountType.PERCENT) "percent" else "fixed",
     discountValue = value,
-    maxDiscount = maxDiscount,
     minOrderValue = minOrderValue,
     startAt = startOfDayIso(startDate.trim()),
     endAt = endOfDayIso(endDate.trim()),
-    usageLimit = usageLimit,
-    refundUsageOnCancel = refundUsageOnCancel,
-    isActive = active
-)
-
-fun VoucherDto.toBody(active: Boolean): VoucherBody = VoucherBody(
-    code, discountType, discountValue, maxDiscount, minOrderValue, startAt, endAt, usageLimit, refundUsageOnCancel, active
+    usageLimit = usageLimit
 )

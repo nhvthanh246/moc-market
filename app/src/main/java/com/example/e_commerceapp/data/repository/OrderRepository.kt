@@ -25,6 +25,7 @@ interface OrderRepository {
     suspend fun reject(orderId: String, reason: String)
     suspend fun ship(orderId: String, carrierId: String, trackingCode: String)
     suspend fun markDelivered(orderId: String)
+    suspend fun markFailed(orderId: String)
 
     suspend fun refresh() {}
 }

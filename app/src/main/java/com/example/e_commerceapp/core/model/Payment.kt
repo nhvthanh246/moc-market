@@ -10,6 +10,5 @@ enum class PaymentMethod(val label: String) {
 enum class PaymentStatus(val label: String) {
     PENDING("Chờ thanh toán"),
     SUCCEEDED("Đã thanh toán"),
-    FAILED("Thất bại"),
-    REFUNDED("Đã hoàn tiền")
+    FAILED("Thất bại")
 }

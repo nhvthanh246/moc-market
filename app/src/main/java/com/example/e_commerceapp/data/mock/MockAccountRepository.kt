@@ -48,7 +48,7 @@ class MockAccountRepository(private val store: MockStore) : AccountRepository {
     }
 
     override suspend fun saveAddress(address: Address) {
-        check(address.recipientName.isNotBlank() && address.line.isNotBlank()) { "Vui lòng nhập người nhận và địa chỉ." }
+        check(address.line.isNotBlank()) { "Vui lòng nhập địa chỉ." }
         val current = store.addresses.value
         if (address.id.isBlank()) {
             val isFirst = current.isEmpty()
@@ -59,6 +59,7 @@ class MockAccountRepository(private val store: MockStore) : AccountRepository {
             store.addresses.value = current.map { item ->
                 if (item.id == address.id) address.copy(isDefault = item.isDefault) else item
             }
+            if (address.isDefault) setDefaultAddress(address.id)
         }
         syncDefaultAddress()
     }

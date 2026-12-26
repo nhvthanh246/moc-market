@@ -9,6 +9,5 @@ interface VoucherRepository {
     suspend fun validate(code: String, shopId: String, subtotal: Long): Voucher
 
     suspend fun saveVoucher(voucher: Voucher)
-    suspend fun setVoucherActive(voucherId: String, active: Boolean)
     suspend fun refresh() {}
 }

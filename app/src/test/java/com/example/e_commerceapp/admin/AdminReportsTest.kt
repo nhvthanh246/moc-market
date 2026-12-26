@@ -66,6 +66,21 @@ class AdminReportsTest {
     }
 
     @Test
+    fun commissionPrefersRateSnapshotOfOrderItem() {
+        val snapshot = item("p1", "Áo", 100_000, 2).copy(commissionRate = 0.02)
+        val completed = order("o9", "s1", "05/12/2026", OrderStatus.COMPLETED, snapshot)
+        assertEquals(4_000L, commissionOfOrder(completed, products, categories))
+    }
+
+    @Test
+    fun failedOrdersAreNotRevenueOrCancellations() {
+        val failed = order("o10", "s1", "05/12/2026", OrderStatus.FAILED, item("p1", "Áo", 100_000, 1))
+        assertEquals(totalRevenue(orders), totalRevenue(orders + failed))
+        assertEquals(0L, commissionOfOrder(failed, products, categories))
+        assertEquals(1, overallCancelRate(orders + failed).cancelled)
+    }
+
+    @Test
     fun cancelRateOverallAndPerShop() {
         val overall = overallCancelRate(orders)
         assertEquals(1, overall.cancelled)

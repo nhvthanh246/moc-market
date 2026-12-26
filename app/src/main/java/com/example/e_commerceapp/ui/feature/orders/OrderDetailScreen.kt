@@ -60,10 +60,6 @@ private fun OrderHeader(order: Order) {
         Text(order.id, style = MaterialTheme.typography.titleMedium)
         Text("Ngày đặt: ${order.date}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OrderStatusBadge(order.status)
-        val reason = order.cancelReason
-        if (order.status == OrderStatus.CANCELLED && reason != null) {
-            Text("Lý do hủy: $reason", color = MaterialTheme.colorScheme.error)
-        }
     }
 }
 

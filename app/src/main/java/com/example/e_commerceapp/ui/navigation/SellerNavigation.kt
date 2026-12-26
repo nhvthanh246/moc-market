@@ -59,8 +59,8 @@ fun NavGraphBuilder.sellerGraph(container: AppContainer, nav: NavController) {
     composable(SellerRoutes.EDIT_SHOP) {
         val seller = sellerViewModel(container)
         ActiveShopArea(seller) { shop ->
-            EditShopScreen(shop) { name, description ->
-                seller.updateShop(name, description) { nav.popBackStack() }
+            EditShopScreen(shop) { name ->
+                seller.updateShop(name) { nav.popBackStack() }
             }
         }
     }
@@ -110,7 +110,8 @@ fun NavGraphBuilder.sellerGraph(container: AppContainer, nav: NavController) {
                 onConfirm = seller::confirmOrder,
                 onReject = seller::rejectOrder,
                 onShip = seller::shipOrder,
-                onMarkDelivered = seller::markDelivered
+                onMarkDelivered = seller::markDelivered,
+                onMarkFailed = seller::markFailed
             )
         }
     }
@@ -122,8 +123,7 @@ fun NavGraphBuilder.sellerGraph(container: AppContainer, nav: NavController) {
             SellerVouchersScreen(
                 vouchers = vouchers.filter { voucher -> voucher.shopId == shop.id },
                 onAddVoucher = { nav.navigate(SellerRoutes.voucherForm(SellerRoutes.NEW_ID)) },
-                onEditVoucher = { voucherId -> nav.navigate(SellerRoutes.voucherForm(voucherId)) },
-                onSetActive = seller::setVoucherActive
+                onEditVoucher = { voucherId -> nav.navigate(SellerRoutes.voucherForm(voucherId)) }
             )
         }
     }

@@ -26,7 +26,6 @@ data class CategoryDto(
 data class ShopDto(
     val id: Long,
     val name: String,
-    val description: String? = null,
     val status: String = "active",
     val ownerEmail: String? = null
 )
@@ -36,12 +35,12 @@ data class VariantDto(
     val id: Long,
     val productId: Long = 0,
     val sku: String = "",
+    val label: String = "",
     val color: String? = null,
     val size: String? = null,
-    val label: String = "",
     val price: Long,
     val stockQuantity: Int = 0,
-    val isActive: Boolean = true
+    val imageUrl: String? = null
 )
 
 @Serializable
@@ -73,16 +72,12 @@ data class VoucherDto(
     val id: Long,
     val code: String,
     val shopId: Long? = null,
-    val discountType: String,
     val discountValue: Long,
-    val maxDiscount: Long? = null,
     val minOrderValue: Long = 0,
     val startAt: String,
     val endAt: String,
     val usageLimit: Int,
-    val usedCount: Int = 0,
-    val refundUsageOnCancel: Boolean = true,
-    val isActive: Boolean = true
+    val usedCount: Int = 0
 )
 
 @Serializable
@@ -93,16 +88,17 @@ data class ValidateVoucherDto(
 )
 
 @Serializable
-data class ShopBody(val name: String, val description: String?)
+data class ShopBody(val name: String)
 
 @Serializable
 data class VariantBody(
-    val sku: String,
+    val sku: String?,
+    val label: String,
     val color: String?,
     val size: String?,
     val price: Long,
     val stockQuantity: Int,
-    val isActive: Boolean
+    val imageUrl: String?
 )
 
 @Serializable
@@ -131,13 +127,9 @@ data class ValidateVoucherBody(val code: String, val shopId: Long, val subtotal:
 @Serializable
 data class VoucherBody(
     val code: String,
-    val discountType: String,
     val discountValue: Long,
-    val maxDiscount: Long?,
     val minOrderValue: Long,
     val startAt: String,
     val endAt: String,
-    val usageLimit: Int,
-    val refundUsageOnCancel: Boolean,
-    val isActive: Boolean = true
+    val usageLimit: Int
 )

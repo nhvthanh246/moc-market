@@ -1,60 +1,83 @@
-// Thống kê cho người bán: doanh thu theo ngày/tháng, bán chạy, sắp hết hàng.
-// Doanh thu chỉ tính đơn đã hoàn thành (completed).
+// Thống kê cho người bán, tính bằng các function báo cáo của database (lọc theo shop):
+// fn_revenue_by_time (theo ngày/tháng), fn_top_products (bán chạy), fn_cancel_rate (tỉ lệ hủy).
+// Doanh thu = tiền hàng của đơn Completed (trước giảm giá, không gồm phí ship);
+// hoa hồng sàn = total_commission (theo tỉ lệ hoa hồng chụp lúc đặt hàng).
 const express = require('express');
 const db = require('../../db');
 const { requireSeller } = require('../../middleware/auth');
 const { optionalInt } = require('../../validate');
+const { orderStatusFromDb, money } = require('../../status');
 
 const router = express.Router();
+
+const ALL_TIME = ['1900-01-01', '9999-12-31'];
+const LOW_STOCK_THRESHOLD = 5;
+
+const isoDate = (d) => d.toISOString().slice(0, 10);
 
 // GET /seller/stats?days=30
 router.get('/seller/stats', requireSeller, async (req, res) => {
   const shopId = req.user.shopId;
   const days = Math.min(optionalInt(req.query.days, 'days', { min: 1 }) || 30, 365);
+  const today = new Date();
+  const from = new Date(today.getTime() - (days - 1) * 86400000);
 
   const byDay = await db.query(
-    `SELECT to_char(date_trunc('day', o.completed_at), 'YYYY-MM-DD') AS day,
-            count(*) AS orders, sum(o.subtotal) AS revenue
-       FROM orders o
-      WHERE o.shop_id = $1 AND o.status = 'completed'
-        AND o.completed_at >= now() - make_interval(days => $2)
-      GROUP BY 1 ORDER BY 1`,
-    [shopId, days]
+    "SELECT * FROM fn_revenue_by_time($1::date, $2::date, 'day', $3::int)",
+    [isoDate(from), isoDate(today), shopId]
   );
   const byMonth = await db.query(
-    `SELECT to_char(month, 'YYYY-MM') AS month, completed_orders, gross_revenue, platform_commission
-       FROM shop_monthly_revenue WHERE shop_id = $1 ORDER BY month`,
-    [shopId]
+    "SELECT * FROM fn_revenue_by_time($1::date, $2::date, 'month', $3::int)",
+    [...ALL_TIME, shopId]
   );
   const bestSellers = await db.query(
-    `SELECT product_id, name, units_sold, gross_revenue FROM product_sales
-      WHERE shop_id = $1 ORDER BY units_sold DESC, gross_revenue DESC LIMIT 10`,
-    [shopId]
+    'SELECT * FROM fn_top_products(10, $1::date, $2::date, $3::int)', [...ALL_TIME, shopId]
+  );
+  const cancel = await db.queryOne(
+    'SELECT * FROM fn_cancel_rate($1::date, $2::date, $3::int)', [...ALL_TIME, shopId]
   );
   const lowStock = await db.query(
-    `SELECT product_id, product_name, variant_id, sku, stock_quantity FROM low_stock_variants
-      WHERE shop_id = $1 ORDER BY stock_quantity, sku`,
-    [shopId]
+    `SELECT p.product_id, p.product_name, v.variant_id, v.sku, v.stock_quantity
+       FROM variants v JOIN products p ON p.product_id = v.product_id
+      WHERE p.shop_id = $1 AND p.status <> 'discontinued' AND v.stock_quantity <= $2
+      ORDER BY v.stock_quantity, v.sku`,
+    [shopId, LOW_STOCK_THRESHOLD]
   );
   const counts = await db.query(
-    'SELECT status, count(*) AS count FROM orders WHERE shop_id = $1 GROUP BY status', [shopId]
+    'SELECT order_status, COUNT(*) AS count FROM orders WHERE shop_id = $1 GROUP BY order_status', [shopId]
   );
 
+  const months = byMonth.map((r) => ({
+    month: r.period.slice(0, 7),
+    completedOrders: r.order_count,
+    grossRevenue: money(r.total_revenue),
+    platformCommission: money(r.total_commission),
+    netRevenue: money(r.total_revenue) - money(r.total_commission),
+  }));
+
   res.json({
-    revenueByDay: byDay.map((r) => ({ day: r.day, orders: r.orders, revenue: r.revenue })),
-    revenueByMonth: byMonth.map((r) => ({
-      month: r.month, completedOrders: r.completed_orders,
-      grossRevenue: r.gross_revenue, platformCommission: r.platform_commission,
-      netRevenue: r.gross_revenue - r.platform_commission,
+    summary: {
+      completedOrders: months.reduce((s, m) => s + m.completedOrders, 0),
+      grossRevenue: months.reduce((s, m) => s + m.grossRevenue, 0),
+      platformCommission: months.reduce((s, m) => s + m.platformCommission, 0),
+      netRevenue: months.reduce((s, m) => s + m.netRevenue, 0),
+      totalOrders: cancel.total_orders,
+      cancelledOrders: cancel.canceled_orders,
+      cancelRate: Number(cancel.cancel_rate_pct), // phần trăm, vd 12.5 = 12,5%
+    },
+    revenueByDay: byDay.map((r) => ({
+      day: r.period, orders: r.order_count,
+      revenue: money(r.total_revenue), commission: money(r.total_commission),
     })),
+    revenueByMonth: months,
     bestSellers: bestSellers.map((r) => ({
-      productId: r.product_id, name: r.name, unitsSold: r.units_sold, grossRevenue: r.gross_revenue,
+      productId: r.product_id, name: r.product_name, unitsSold: r.total_sold, grossRevenue: money(r.total_revenue),
     })),
     lowStock: lowStock.map((r) => ({
       productId: r.product_id, productName: r.product_name, variantId: r.variant_id,
       sku: r.sku, stockQuantity: r.stock_quantity,
     })),
-    orderCounts: Object.fromEntries(counts.map((r) => [r.status, r.count])),
+    orderCounts: Object.fromEntries(counts.map((r) => [orderStatusFromDb(r.order_status), r.count])),
   });
 });
 

@@ -76,7 +76,9 @@ class ApiCartRepositoryTest {
         assertEquals(server.url("/images/product_headphones.jpg").toString(), item.product.imageUrl)
         assertEquals("1", item.variant.id)
         assertEquals(690000L, item.variant.price)
-        assertEquals("Tiêu chuẩn", item.variant.size)
+        assertEquals("Tiêu chuẩn", item.variant.label)
+        assertEquals("P01-TC", item.variant.sku)
+        assertEquals("", item.variant.size)
         assertEquals("", item.variant.color)
 
         assertTrue(repository.add(product, variant))

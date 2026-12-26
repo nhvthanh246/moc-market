@@ -4,18 +4,12 @@ import com.example.e_commerceapp.R
 import com.example.e_commerceapp.core.model.*
 
 fun AddressDto.toAddress(): Address = Address(
-    id = id.toString(),
-    label = label,
-    recipientName = recipientName,
-    phone = recipientPhone,
-    line = addressLine,
+    id = id,
+    line = addressLine.ifBlank { id },
     isDefault = isDefault
 )
 
 fun Address.toRequest(): AddressRequest = AddressRequest(
-    label = label.trim().ifBlank { "Nhà riêng" },
-    recipientName = recipientName.trim(),
-    recipientPhone = phone.trim(),
     addressLine = line.trim(),
     isDefault = isDefault
 )

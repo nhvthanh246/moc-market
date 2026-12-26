@@ -9,6 +9,5 @@ interface ManagementRepository {
 
     suspend fun setUserLocked(email: String, locked: Boolean)
     suspend fun saveCarrier(carrier: ShippingCarrier)
-    suspend fun setCarrierActive(carrierId: String, active: Boolean)
     suspend fun refresh() {}
 }

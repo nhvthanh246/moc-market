@@ -24,7 +24,7 @@ class MockOrderRepository(
         } else {
             store.addresses.value.find { item -> item.id == options.addressId }
         }
-        val addressText = address?.fullText ?: store.account.value.profile.address
+        val addressText = address?.line ?: store.account.value.profile.address
 
         val itemsByShop = cartItems.groupBy { item -> item.product.shopId }
         val appliedVouchers = mutableMapOf<String, Voucher>()
@@ -111,7 +111,7 @@ class MockOrderRepository(
         check(store.orders.value.none { item -> item.shipment?.trackingCode == trackingCode }) {
             "Mã vận đơn đã tồn tại."
         }
-        val carrier = store.carriers.value.find { item -> item.id == carrierId && item.active }
+        val carrier = store.carriers.value.find { item -> item.id == carrierId }
         checkNotNull(carrier) { "Đơn vị vận chuyển không hợp lệ." }
         updateOrder(orderId) { current ->
             current.copy(status = OrderStatus.SHIPPING, shipment = Shipment(carrier.id, carrier.name, trackingCode))
@@ -121,6 +121,13 @@ class MockOrderRepository(
     override suspend fun markDelivered(orderId: String) {
         check(findOrder(orderId).status == OrderStatus.SHIPPING) { "Đơn chưa ở trạng thái Đang giao." }
         updateOrder(orderId) { order -> order.copy(status = OrderStatus.DELIVERED) }
+    }
+
+    override suspend fun markFailed(orderId: String) {
+        val order = findOrder(orderId)
+        check(order.status == OrderStatus.SHIPPING) { "Đơn chưa ở trạng thái Đang giao." }
+        restoreStock(order)
+        updateOrder(orderId) { current -> current.copy(status = OrderStatus.FAILED) }
     }
 
     override suspend fun complete(orderId: String) {
@@ -171,17 +178,21 @@ class MockOrderRepository(
     }
 
     private fun cancelOrder(order: Order, reason: String) {
+        restoreStock(order)
+        order.voucherCode?.let { code -> changeVoucherUsage(listOf(code), -1) }
+        val payment = if (order.paymentStatus == PaymentStatus.SUCCEEDED) PaymentStatus.SUCCEEDED else PaymentStatus.FAILED
+        updateOrder(order.id) { current ->
+            current.copy(status = OrderStatus.CANCELLED, paymentStatus = payment)
+        }
+    }
+
+    private fun restoreStock(order: Order) {
         val updatedStock = store.stockUsed.value.toMutableMap()
         for (item in order.items) {
             val usedQuantity = updatedStock[item.variantId] ?: 0
             updatedStock[item.variantId] = (usedQuantity - item.quantity).coerceAtLeast(0)
         }
         store.stockUsed.value = updatedStock
-        order.voucherCode?.let { code -> changeVoucherUsage(listOf(code), -1) }
-        val payment = if (order.paymentStatus == PaymentStatus.SUCCEEDED) PaymentStatus.REFUNDED else PaymentStatus.FAILED
-        updateOrder(order.id) { current ->
-            current.copy(status = OrderStatus.CANCELLED, cancelReason = reason, paymentStatus = payment)
-        }
     }
 
     private fun changeVoucherUsage(codes: List<String>, delta: Int) {

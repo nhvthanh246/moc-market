@@ -27,8 +27,10 @@ fun SellerOrdersScreen(
     onConfirm: (String) -> Unit,
     onReject: (String, String) -> Unit,
     onShip: (String, String, String) -> Unit,
-    onMarkDelivered: (String) -> Unit
+    onMarkDelivered: (String) -> Unit,
+    onMarkFailed: (String) -> Unit = {}
 ) {
+    var failingOrderId by remember { mutableStateOf<String?>(null) }
     var selectedStatus by rememberSaveable { mutableStateOf(OrderStatus.PENDING) }
     var rejectingOrderId by remember { mutableStateOf<String?>(null) }
     var shippingOrderId by remember { mutableStateOf<String?>(null) }
@@ -51,7 +53,8 @@ fun SellerOrdersScreen(
                     onConfirm = { onConfirm(order.id) },
                     onReject = { rejectingOrderId = order.id },
                     onShip = { shippingOrderId = order.id },
-                    onMarkDelivered = { onMarkDelivered(order.id) }
+                    onMarkDelivered = { onMarkDelivered(order.id) },
+                    onMarkFailed = { failingOrderId = order.id }
                 )
             }
         }
@@ -68,11 +71,26 @@ fun SellerOrdersScreen(
             }
         )
     }
+    val failId = failingOrderId
+    if (failId != null) {
+        AlertDialog(
+            onDismissRequest = { failingOrderId = null },
+            title = { Text("Giao thất bại đơn $failId?") },
+            text = { Text("Đơn sẽ chuyển sang trạng thái \"Giao thất bại\" và số lượng tồn kho được hoàn lại.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onMarkFailed(failId)
+                    failingOrderId = null
+                }) { Text("Xác nhận") }
+            },
+            dismissButton = { TextButton(onClick = { failingOrderId = null }) { Text("Hủy") } }
+        )
+    }
     val shipId = shippingOrderId
     if (shipId != null) {
         ShipDialog(
             orderId = shipId,
-            carriers = carriers.filter { carrier -> carrier.active },
+            carriers = carriers,
             onDismiss = { shippingOrderId = null },
             onSubmit = { carrierId, trackingCode ->
                 onShip(shipId, carrierId, trackingCode)
@@ -107,7 +125,8 @@ private fun SellerOrderCard(
     onConfirm: () -> Unit,
     onReject: () -> Unit,
     onShip: () -> Unit,
-    onMarkDelivered: () -> Unit
+    onMarkDelivered: () -> Unit,
+    onMarkFailed: () -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth(), colors = MarketComponentDefaults.cardColors(), border = MarketComponentDefaults.cardBorder()) {
         Column(Modifier.fillMaxWidth().padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -140,11 +159,7 @@ private fun SellerOrderCard(
             if (shipment != null) {
                 Text("Vận chuyển: ${shipment.carrierName} • Mã ${shipment.trackingCode}", style = MaterialTheme.typography.bodySmall)
             }
-            val reason = order.cancelReason
-            if (reason != null) {
-                Text("Lý do hủy: $reason", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-            OrderActions(order.status, onConfirm, onReject, onShip, onMarkDelivered)
+            OrderActions(order.status, onConfirm, onReject, onShip, onMarkDelivered, onMarkFailed)
         }
     }
 }
@@ -163,7 +178,8 @@ private fun OrderActions(
     onConfirm: () -> Unit,
     onReject: () -> Unit,
     onShip: () -> Unit,
-    onMarkDelivered: () -> Unit
+    onMarkDelivered: () -> Unit,
+    onMarkFailed: () -> Unit
 ) {
     if (status == OrderStatus.PENDING) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -173,7 +189,10 @@ private fun OrderActions(
     } else if (status == OrderStatus.CONFIRMED) {
         Button(onClick = onShip) { Text("Bàn giao vận chuyển") }
     } else if (status == OrderStatus.SHIPPING) {
-        Button(onClick = onMarkDelivered) { Text("Đã giao") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onMarkDelivered) { Text("Đã giao") }
+            OutlinedButton(onClick = onMarkFailed) { Text("Giao thất bại") }
+        }
     }
 }
 
@@ -212,7 +231,7 @@ private fun ShipDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Đơn vị vận chuyển")
                 if (carriers.isEmpty()) {
-                    Text("Chưa có đơn vị vận chuyển nào hoạt động.", color = MaterialTheme.colorScheme.error)
+                    Text("Chưa có đơn vị vận chuyển nào.", color = MaterialTheme.colorScheme.error)
                 }
                 for (carrier in carriers) {
                     Row(

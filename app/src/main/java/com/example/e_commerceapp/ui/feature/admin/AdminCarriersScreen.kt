@@ -10,8 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,8 +19,7 @@ import com.example.e_commerceapp.ui.components.Space
 @Composable
 fun AdminCarriersScreen(
     carriers: List<ShippingCarrier>,
-    onSave: (String, String, Boolean, () -> Unit) -> Unit,
-    onSetActive: (String, Boolean) -> Unit
+    onSave: (String, String, () -> Unit) -> Unit
 ) {
     var editing by remember { mutableStateOf<ShippingCarrier?>(null) }
 
@@ -36,8 +33,7 @@ fun AdminCarriersScreen(
             items(carriers, key = { carrier -> carrier.id }) { carrier ->
                 CarrierRow(
                     carrier = carrier,
-                    onRename = { editing = carrier },
-                    onSetActive = { active -> onSetActive(carrier.id, active) }
+                    onRename = { editing = carrier }
                 )
             }
         }
@@ -47,26 +43,20 @@ fun AdminCarriersScreen(
     if (carrier != null) {
         CarrierDialog(
             carrier = carrier,
-            onSave = { name -> onSave(carrier.id, name, carrier.active) { editing = null } },
+            onSave = { name -> onSave(carrier.id, name) { editing = null } },
             onDismiss = { editing = null }
         )
     }
 }
 
 @Composable
-private fun CarrierRow(carrier: ShippingCarrier, onRename: () -> Unit, onSetActive: (Boolean) -> Unit) {
+private fun CarrierRow(carrier: ShippingCarrier, onRename: () -> Unit) {
     AdminPanel {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             AdminIcon(Icons.Outlined.LocalShipping)
             Text(carrier.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         }
-        AdminBadge(if (carrier.active) "Đang hoạt động" else "Ngừng hoạt động",
-            if (carrier.active) AdminTone.SUCCESS else AdminTone.NEUTRAL)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { AdminAction("Đổi tên", onClick = onRename) }
-            Switch(checked = carrier.active, onCheckedChange = onSetActive,
-                modifier = Modifier.semantics { contentDescription = "Bật/tắt ${carrier.name}" })
-        }
+        AdminAction("Đổi tên", onClick = onRename)
     }
 }
 

@@ -20,7 +20,8 @@ data class VariantInput(
     val size: String = "",
     val sku: String = "",
     val price: String = "",
-    val stock: String = ""
+    val stock: String = "",
+    val imageUrl: String? = null
 )
 
 data class CategoryOption(val category: Category, val depth: Int)
@@ -53,7 +54,8 @@ fun SellerProductFormScreen(
                 size = variant.size,
                 sku = variant.sku,
                 price = variant.price.toString(),
-                stock = (variant.stock - (stockUsed[variant.id] ?: 0)).toString()
+                stock = (variant.stock - (stockUsed[variant.id] ?: 0)).toString(),
+                imageUrl = variant.imageUrl
             )
         } ?: listOf(VariantInput(label = "Tiêu chuẩn"))
         mutableStateListOf(*start.toTypedArray())
@@ -118,7 +120,8 @@ private fun buildProduct(
             stock = input.stock.trim().toIntOrNull() ?: -1,
             sku = input.sku.trim(),
             color = input.color.trim(),
-            size = input.size.trim()
+            size = input.size.trim(),
+            imageUrl = input.imageUrl
         )
     }
     if (original != null) {
@@ -177,7 +180,7 @@ private fun VariantEditor(
                     TextButton(onClick = onRemove) { Text("Xóa") }
                 }
             }
-            SmallField("Tên biến thể", input.label) { onChange(input.copy(label = it)) }
+            SmallField("Loại biến thể", input.label) { onChange(input.copy(label = it)) }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 if (maxWidth < 600.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {

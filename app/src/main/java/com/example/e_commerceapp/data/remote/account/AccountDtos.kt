@@ -41,19 +41,13 @@ data class AuthResponse(val token: String, val user: UserDto)
 
 @Serializable
 data class AddressDto(
-    val id: Long,
-    val label: String,
-    val recipientName: String,
-    val recipientPhone: String,
-    val addressLine: String,
-    val isDefault: Boolean
+    val id: String,
+    val addressLine: String = "",
+    val isDefault: Boolean = false
 )
 
 @Serializable
 data class AddressRequest(
-    val label: String,
-    val recipientName: String,
-    val recipientPhone: String,
     val addressLine: String,
     val isDefault: Boolean = false
 )

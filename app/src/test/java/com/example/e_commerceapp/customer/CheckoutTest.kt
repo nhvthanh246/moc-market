@@ -36,8 +36,8 @@ class CheckoutTest {
         val moc = groups.first { group -> group.shopId == "shop-moc" }
         assertEquals(488_000L, moc.subtotal)
         assertEquals(SHIPPING_FEE, moc.shippingFee)
-        assertEquals(30_000L, moc.discount)
-        assertEquals(488_000L + SHIPPING_FEE - 30_000, moc.total)
+        assertEquals(10_000L, moc.discount)
+        assertEquals(488_000L + SHIPPING_FEE - 10_000, moc.total)
 
         val sound = groups.first { group -> group.shopId == "shop-sound" }
         assertEquals(0L, sound.discount)
@@ -130,9 +130,8 @@ class CheckoutTest {
 
     @Test
     fun formValidation() {
-        assertEquals("", validateAddress("An", "0901234567", "1 Lê Lợi"))
-        assertNotEquals("", validateAddress("An", "12345", "1 Lê Lợi"))
-        assertNotEquals("", validateAddress("", "0901234567", "1 Lê Lợi"))
+        assertEquals("", validateAddress("1 Lê Lợi"))
+        assertNotEquals("", validateAddress("   "))
 
         assertEquals("", validateNewPassword("123456", "abcdef", "abcdef"))
         assertEquals("Mật khẩu nhập lại không khớp.", validateNewPassword("123456", "abcdef", "abcdeg"))

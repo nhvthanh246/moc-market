@@ -20,9 +20,6 @@ interface OrderApi {
     @GET("reviews")
     suspend fun reviews(@Query("productIds") productIds: String?): List<ReviewDto>
 
-    @GET("addresses")
-    suspend fun addresses(): List<OrderAddressDto>
-
     @POST("orders/checkout")
     suspend fun checkout(@Body body: CheckoutBody): CheckoutResponseDto
 
@@ -52,6 +49,9 @@ interface OrderApi {
 
     @POST("seller/orders/{id}/deliver")
     suspend fun deliver(@Path("id") id: Long): OrderDto
+
+    @POST("seller/orders/{id}/fail")
+    suspend fun fail(@Path("id") id: Long): OrderDto
 }
 
 interface ManagementApi {

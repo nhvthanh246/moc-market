@@ -26,8 +26,8 @@ object AdminRoutes {
         AdminMenuItem("Tài khoản", "Tìm kiếm, khóa và mở khóa tài khoản", USERS),
         AdminMenuItem("Gian hàng", "Duyệt, tạm ngưng, mở lại, đóng gian hàng", SHOPS),
         AdminMenuItem("Danh mục", "Cây danh mục và tỉ lệ hoa hồng", CATEGORIES),
-        AdminMenuItem("Voucher toàn sàn", "Tạo, sửa, bật/tắt voucher", VOUCHERS),
-        AdminMenuItem("Đơn vị vận chuyển", "Thêm, đổi tên, bật/tắt", CARRIERS),
+        AdminMenuItem("Voucher toàn sàn", "Tạo, sửa voucher giảm số tiền cố định", VOUCHERS),
+        AdminMenuItem("Đơn vị vận chuyển", "Thêm, đổi tên đơn vị vận chuyển", CARRIERS),
         AdminMenuItem("Báo cáo", "Doanh thu, hoa hồng, tỉ lệ hủy, top bán chạy", REPORTS)
     )
 }
@@ -71,14 +71,14 @@ fun NavGraphBuilder.adminGraph(container: AppContainer, nav: NavController) {
         val admin = adminViewModel(container)
         val vouchers by admin.vouchers.collectAsStateWithLifecycle()
         AdminFrame(admin) {
-            AdminVouchersScreen(vouchers, admin::saveVoucher, admin::setVoucherActive)
+            AdminVouchersScreen(vouchers, admin::saveVoucher)
         }
     }
     composable(AdminRoutes.CARRIERS) {
         val admin = adminViewModel(container)
         val carriers by admin.carriers.collectAsStateWithLifecycle()
         AdminFrame(admin) {
-            AdminCarriersScreen(carriers, admin::saveCarrier, admin::setCarrierActive)
+            AdminCarriersScreen(carriers, admin::saveCarrier)
         }
     }
     composable(AdminRoutes.REPORTS) {

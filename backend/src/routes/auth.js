@@ -12,20 +12,22 @@ function checkPassword(password) {
   if (password.length < 6) throw badRequest('Mật khẩu phải có ít nhất 6 ký tự');
 }
 
-// POST /auth/register — tài khoản mới luôn là customer
+// POST /auth/register — tài khoản mới luôn là customer.
+// Trigger trg_account_create_cart tự tạo giỏ hàng cho tài khoản mới.
 router.post('/auth/register', async (req, res) => {
   const username = requireString(req.body, 'username', 'tên đăng nhập');
   const email = requireString(req.body, 'email', 'email');
   const phone = requireString(req.body, 'phone', 'số điện thoại');
   const password = requireString(req.body, 'password', 'mật khẩu');
-  const fullName = optionalString(req.body, 'fullName');
+  // full_name bắt buộc trong database; không gửi thì dùng tên đăng nhập
+  const fullName = optionalString(req.body, 'fullName') || username;
   checkPassword(password);
 
   const hash = await bcrypt.hash(password, 10);
   const row = await db.queryOne(
-    `INSERT INTO accounts (username, email, phone, password_hash, full_name)
+    `INSERT INTO accounts (username, full_name, password_hash, email, phone_number)
      VALUES ($1, $2, $3, $4, $5) RETURNING account_id`,
-    [username, email, phone, hash, fullName]
+    [username, fullName, hash, email, phone]
   );
   const user = await loadUser(row.account_id);
   res.status(201).json({ token: signToken(row.account_id), user: userJson(user) });
@@ -75,7 +77,7 @@ router.put('/me', requireAuth, async (req, res) => {
   const fullName = optionalString(req.body, 'fullName');
   const phone = optionalString(req.body, 'phone');
   await db.query(
-    `UPDATE accounts SET full_name = COALESCE($1, full_name), phone = COALESCE($2, phone)
+    `UPDATE accounts SET full_name = COALESCE($1, full_name), phone_number = COALESCE($2, phone_number)
       WHERE account_id = $3`,
     [fullName, phone, req.user.id]
   );

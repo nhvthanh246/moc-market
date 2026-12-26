@@ -59,8 +59,11 @@ class ApiAccountRepositoryTest {
         assertEquals("0901234567", state.profile.phone)
         assertEquals("12 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM", state.profile.address)
         val addresses = repository.addresses.value
-        assertEquals(listOf("1", "2"), addresses.map { it.id })
-        assertEquals("0901234567", addresses.first().phone)
+        assertEquals(
+            listOf("12 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM", "227 Nguyễn Văn Cừ, Quận 5, TP.HCM"),
+            addresses.map { it.id }
+        )
+        assertEquals(addresses.map { it.id }, addresses.map { it.line })
     }
 
     @Test
@@ -119,18 +122,26 @@ class ApiAccountRepositoryTest {
         val repository = ApiAccountRepository(client, scope)
         repository.login("minhanh@example.com", "123456")
 
-        repository.setDefaultAddress("2")
-        assertEquals(listOf("2"), repository.addresses.value.filter { it.isDefault }.map { it.id })
-        assertEquals("227 Nguyễn Văn Cừ, Quận 5, TP.HCM", repository.account.value.profile.address)
+        val home = "12 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM"
+        val work = "227 Nguyễn Văn Cừ, Quận 5, TP.HCM"
+        repository.setDefaultAddress(work)
+        assertEquals(listOf(work), repository.addresses.value.filter { it.isDefault }.map { it.id })
+        assertEquals(work, repository.account.value.profile.address)
+        assertTrue(backend.requests.any { it.startsWith("POST /addresses/227%20Nguy") && it.contains("/default") })
 
-        repository.saveAddress(Address("", "Mới", "Nguyễn Minh Anh", "0901234567", "1 Lê Lợi"))
+        repository.saveAddress(Address("", "1 Lê Lợi"))
         assertEquals(3, repository.addresses.value.size)
         assertEquals(1, repository.addresses.value.count { it.isDefault })
+        assertTrue(backend.requests.any { it == "POST /addresses {\"addressLine\":\"1 Lê Lợi\"}" })
 
-        repository.deleteAddress("2")
-        assertEquals(listOf("1", "3"), repository.addresses.value.map { it.id })
-        assertEquals(listOf("1"), repository.addresses.value.filter { it.isDefault }.map { it.id })
-        assertTrue(backend.requests.any { it.startsWith("DELETE /addresses/2") })
+        repository.saveAddress(Address("1 Lê Lợi", "2 Lê Lợi"))
+        assertTrue(repository.addresses.value.any { it.id == "2 Lê Lợi" && it.line == "2 Lê Lợi" })
+        assertTrue(backend.requests.any { it.startsWith("PUT /addresses/1%20L") })
+
+        repository.deleteAddress(work)
+        assertEquals(listOf(home, "2 Lê Lợi"), repository.addresses.value.map { it.id })
+        assertEquals(listOf(home), repository.addresses.value.filter { it.isDefault }.map { it.id })
+        assertTrue(backend.requests.any { it.startsWith("DELETE /addresses/227%20") })
     }
 
     @Test

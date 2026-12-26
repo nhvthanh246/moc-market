@@ -30,6 +30,10 @@ test('GET /admin/orders: admin thấy mọi đơn, lọc theo trạng thái/shop
   const completed = await api.get('/admin/orders?status=completed').set(admin);
   assert.ok(completed.body.length >= 2);
   assert.ok(completed.body.every((o) => o.status === 'completed'));
+  assert.ok(completed.body.every((o) => o.shipment && o.shipment.carrierName === 'GHN' && o.shipment.trackingCode));
+  assert.ok(completed.body.every((o) => o.payments.every((p) => p.method === 'cod' && p.status === 'succeeded')));
+  assert.equal((await api.get('/admin/orders?status=failed').set(admin)).body.length, 0);
+  assert.equal((await api.get('/admin/orders?status=done').set(admin)).status, 400);
 
   const shop1 = await api.get('/admin/orders?shopId=1').set(admin);
   assert.ok(shop1.body.every((o) => o.shopId === 1));
@@ -56,8 +60,13 @@ test('GET /reviews trả orderId/variantId/productId, lọc theo productIds', as
   assert.equal(mine.customerName, 'Nguyễn Minh Anh');
   assert.ok(res.body.every((r) => r.productId === item.productId));
 
+  assert.equal(mine.rating, 5);
+  assert.equal(mine.variantLabel, 'Tiêu chuẩn');
+  assert.equal(typeof mine.id, 'number');
+
   const latest = await api.get('/reviews');
   assert.ok(latest.body.some((r) => r.id === mine.id));
+  assert.equal(latest.body.length, 3); // 2 bình luận của seed + 1 vừa viết
   assert.equal((await api.get('/reviews?productIds=x')).status, 400);
 });
 

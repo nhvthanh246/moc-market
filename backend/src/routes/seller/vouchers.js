@@ -1,4 +1,4 @@
-// Voucher của gian hàng mình (shop_id = shop của người bán).
+// Voucher của gian hàng mình (shop_id = shop của người bán). Chỉ giảm số tiền cố định.
 const express = require('express');
 const db = require('../../db');
 const { notFound } = require('../../errors');
@@ -20,7 +20,7 @@ router.get('/seller/vouchers', async (req, res) => {
 router.post('/seller/vouchers', async (req, res) => {
   const row = await db.queryOne(
     `INSERT INTO vouchers (shop_id, ${VOUCHER_COLUMNS})
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
     [req.user.shopId, ...readVoucherBody(req.body)]
   );
   res.status(201).json(voucherJson(row));
@@ -29,7 +29,7 @@ router.post('/seller/vouchers', async (req, res) => {
 // PUT /seller/vouchers/:id
 router.put('/seller/vouchers/:id', async (req, res) => {
   const row = await db.queryOne(
-    `UPDATE vouchers SET (${VOUCHER_COLUMNS}) = ($3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    `UPDATE vouchers SET (${VOUCHER_COLUMNS}) = ($3, $4, $5, $6, $7, $8)
       WHERE voucher_id = $1 AND shop_id = $2 RETURNING *`,
     [idParam(req), req.user.shopId, ...readVoucherBody(req.body)]
   );

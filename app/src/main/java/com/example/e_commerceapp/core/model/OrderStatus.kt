@@ -6,7 +6,8 @@ enum class OrderStatus(val label: String) {
     SHIPPING("Đang giao"),
     DELIVERED("Đã giao"),
     COMPLETED("Hoàn thành"),
-    CANCELLED("Đã hủy");
+    CANCELLED("Đã hủy"),
+    FAILED("Giao thất bại");
 
     val canCancel: Boolean
         get() = this == PENDING || this == CONFIRMED

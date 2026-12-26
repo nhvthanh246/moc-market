@@ -132,7 +132,6 @@ private fun OrderSummaryCard(order: Order, products: List<Product>, onClick: () 
                     PaymentStatus.SUCCEEDED -> scheme.primaryContainer to scheme.onPrimaryContainer
                     PaymentStatus.FAILED -> scheme.errorContainer to scheme.onErrorContainer
                     PaymentStatus.PENDING -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-                    PaymentStatus.REFUNDED -> scheme.surfaceVariant to scheme.onSurface
                 }
                 Surface(color = container, contentColor = content, shape = MaterialTheme.shapes.extraSmall) {
                     Text(

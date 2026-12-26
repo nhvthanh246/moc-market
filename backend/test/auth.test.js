@@ -33,8 +33,33 @@ test('đăng ký tài khoản mới, trùng email → 409', async () => {
   assert.equal(dup.status, 409);
   assert.equal(dup.body.error.message, 'Email đã được sử dụng');
 
+  const dupPhone = await api.post('/auth/register').send({ ...body, username: 'tester3', email: 't3@example.com' });
+  assert.equal(dupPhone.status, 409);
+  assert.equal(dupPhone.body.error.message, 'Số điện thoại đã được sử dụng');
+
   const shortPw = await api.post('/auth/register').send({ ...body, email: 'x@example.com', password: '123' });
   assert.equal(shortPw.status, 400);
+
+  // full_name bắt buộc trong DB: không gửi fullName thì dùng tên đăng nhập
+  const noName = await api.post('/auth/register').send({ username: 'khach', email: 'khach@example.com', phone: '0911111119', password: 'abcdef' });
+  assert.equal(noName.status, 201);
+  assert.equal(noName.body.user.fullName, 'khach');
+  assert.equal(noName.body.user.phone, '0911111119');
+
+  // Tài khoản mới có sẵn giỏ hàng (trigger trg_account_create_cart)
+  const cart = await api.get('/cart').set({ Authorization: `Bearer ${noName.body.token}` });
+  assert.equal(cart.status, 200);
+  assert.deepEqual(cart.body.shops, []);
+});
+
+test('sửa họ tên, số điện thoại', async () => {
+  const headers = await login(api, 'tester@example.com', 'abcdef');
+  const res = await api.put('/me').set(headers).send({ fullName: 'Tester Mới', phone: '0911111199' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.fullName, 'Tester Mới');
+  assert.equal(res.body.phone, '0911111199');
+  // Đăng nhập bằng tên đăng nhập cũng được
+  await login(api, 'tester', 'abcdef');
 });
 
 test('GET /me cần token', async () => {

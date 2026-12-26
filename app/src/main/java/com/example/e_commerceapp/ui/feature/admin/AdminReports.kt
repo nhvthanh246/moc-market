@@ -59,7 +59,7 @@ fun commissionOfOrder(order: Order, products: List<Product>, categories: List<Ca
     if (order.status != OrderStatus.COMPLETED) return 0
     var commission = 0L
     for (item in order.items) {
-        val rate = categoryOfProduct(item.productId, products, categories)?.commissionRate ?: 0.0
+        val rate = item.commissionRate ?: categoryOfProduct(item.productId, products, categories)?.commissionRate ?: 0.0
         commission += Math.round(item.lineTotal * rate)
     }
     return commission

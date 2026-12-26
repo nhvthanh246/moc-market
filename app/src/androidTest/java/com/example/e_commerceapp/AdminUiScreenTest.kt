@@ -88,7 +88,7 @@ class AdminUiScreenTest {
                         Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).width(if (large.value) 320.dp else 400.dp).fillMaxHeight()) {
                             key(screen.intValue, empty.value, large.value) {
                                 val users = if (empty.value) emptyList() else MockData.users().map { if (large.value) it.copy(name = it.name + " · Tài khoản kiểm thử tên dài", email = "diachi.email.dai.de.kiem.tra.bo.cuc." + it.email) else it }
-                                val shops = if (empty.value) emptyList() else MockData.shops.map { if (large.value) it.copy(name = it.name + " · Gian hàng kiểm thử tên dài", description = it.description.repeat(3)) else it }
+                                val shops = if (empty.value) emptyList() else MockData.shops.map { if (large.value) it.copy(name = it.name + " · Gian hàng kiểm thử tên dài") else it }
                                 val products = if (empty.value) emptyList() else MockData.products()
                                 val orders = if (empty.value) emptyList() else MockData.orders()
                                 when (screen.intValue) {
@@ -96,8 +96,8 @@ class AdminUiScreenTest {
                                     1 -> AdminUsersScreen(users, shops) { _, _ -> }
                                     2 -> AdminShopsScreen(shops, products) { _, _ -> }
                                     3 -> AdminCategoriesScreen(if (empty.value) emptyList() else MockData.categories, products) { _, _, _, _, _ -> }
-                                    4 -> AdminVouchersScreen(if (empty.value) emptyList() else MockData.vouchers(), { _, _ -> }, { _, _ -> })
-                                    5 -> AdminCarriersScreen(if (empty.value) emptyList() else MockData.carriers(), { _, _, _, _ -> }, { _, _ -> })
+                                    4 -> AdminVouchersScreen(if (empty.value) emptyList() else MockData.vouchers()) { _, _ -> }
+                                    5 -> AdminCarriersScreen(if (empty.value) emptyList() else MockData.carriers()) { _, _, _ -> }
                                     else -> AdminReportsScreen(orders, shops, products, if (empty.value) emptyList() else MockData.categories)
                                 }
                             }
@@ -166,12 +166,11 @@ class AdminUiScreenTest {
         }
     }
 
-    @Test fun categoryVoucherAndCarrierFormsPreservePayloadsAndSwitches() {
+    @Test fun categoryVoucherAndCarrierFormsPreservePayloads() {
         val screen = mutableIntStateOf(0)
         val categoryCalls = mutableListOf<List<String?>>()
         val voucherCalls = mutableListOf<VoucherForm>()
         val carrierCalls = mutableListOf<List<String>>()
-        val switches = mutableListOf<Pair<String, Boolean>>()
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { it.setContent { EcommerceAppTheme {
                 key(screen.intValue) {
@@ -179,11 +178,10 @@ class AdminUiScreenTest {
                         0 -> AdminCategoriesScreen(MockData.categories, MockData.products()) { id, name, parent, rate, done ->
                             categoryCalls += listOf(id, name, parent, rate); done()
                         }
-                        1 -> AdminVouchersScreen(MockData.vouchers(), { form, done -> voucherCalls += form; done() },
-                            { id, active -> switches += id to active })
-                        else -> AdminCarriersScreen(MockData.carriers(), { id, name, active, done ->
-                            carrierCalls += listOf(id, name, active.toString()); done()
-                        }, { id, active -> switches += id to active })
+                        1 -> AdminVouchersScreen(MockData.vouchers()) { form, done -> voucherCalls += form; done() }
+                        else -> AdminCarriersScreen(MockData.carriers()) { id, name, done ->
+                            carrierCalls += listOf(id, name); done()
+                        }
                     }
                 }
             } } }
@@ -194,16 +192,12 @@ class AdminUiScreenTest {
             scenario.onActivity { screen.intValue = 1 }
             click("Sửa"); node("Sửa voucher"); click("Lưu")
             scenario.onActivity { assertEquals(voucherFormOf(MockData.vouchers().first { it.shopId == null }), voucherCalls.single()) }
-            click("Bật/tắt voucher FREESHIP30")
-            scenario.onActivity { assertEquals("v-3" to false, switches.last()) }
             click("Thêm"); node("Tạo voucher toàn sàn"); click("Hủy")
             scenario.onActivity { assertEquals(1, voucherCalls.size); screen.intValue = 2 }
             click("Đổi tên"); node("Đổi tên đơn vị"); edit("Vận chuyển kiểm thử"); click("Lưu")
-            scenario.onActivity { assertEquals(listOf("ghn", "Vận chuyển kiểm thử", "true"), carrierCalls.single()) }
-            click("Bật/tắt Giao Hàng Nhanh")
-            scenario.onActivity { assertEquals("ghn" to false, switches.last()) }
+            scenario.onActivity { assertEquals(listOf("ghn", "Vận chuyển kiểm thử"), carrierCalls.single()) }
             click("Thêm"); node("Thêm đơn vị vận chuyển"); edit("Đơn vị kiểm thử"); click("Lưu")
-            scenario.onActivity { assertEquals(listOf("", "Đơn vị kiểm thử", "true"), carrierCalls.last()) }
+            scenario.onActivity { assertEquals(listOf("", "Đơn vị kiểm thử"), carrierCalls.last()) }
         }
     }
 
