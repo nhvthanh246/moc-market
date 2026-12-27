@@ -1,4 +1,4 @@
-// Voucher toàn sàn (shop_id = NULL).
+// Voucher toàn sàn (shop_id = NULL). Chỉ giảm số tiền cố định.
 const express = require('express');
 const db = require('../../db');
 const { notFound } = require('../../errors');
@@ -17,7 +17,7 @@ router.get('/admin/vouchers', async (req, res) => {
 // POST /admin/vouchers
 router.post('/admin/vouchers', async (req, res) => {
   const row = await db.queryOne(
-    `INSERT INTO vouchers (${VOUCHER_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+    `INSERT INTO vouchers (${VOUCHER_COLUMNS}) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
     readVoucherBody(req.body)
   );
   res.status(201).json(voucherJson(row));
@@ -26,7 +26,7 @@ router.post('/admin/vouchers', async (req, res) => {
 // PUT /admin/vouchers/:id
 router.put('/admin/vouchers/:id', async (req, res) => {
   const row = await db.queryOne(
-    `UPDATE vouchers SET (${VOUCHER_COLUMNS}) = ($2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    `UPDATE vouchers SET (${VOUCHER_COLUMNS}) = ($2, $3, $4, $5, $6, $7)
       WHERE voucher_id = $1 AND shop_id IS NULL RETURNING *`,
     [idParam(req), ...readVoucherBody(req.body)]
   );

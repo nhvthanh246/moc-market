@@ -1,80 +1,76 @@
-// Báo cáo toàn sàn — đọc từ các VIEW trong schema.sql.
-// Chỉ tính đơn đã hoàn thành (completed). Lọc theo tháng: ?from=2026-01&to=2026-12
+// Báo cáo toàn sàn — tính bằng các function báo cáo của database (docs/database/03_functions.sql):
+// fn_revenue_by_shop, fn_revenue_by_category, fn_revenue_by_time, fn_top_products, fn_cancel_rate.
+// Doanh thu = tiền hàng của đơn Completed (trước giảm giá, không gồm phí ship);
+// hoa hồng sàn = total_commission (theo tỉ lệ hoa hồng chụp lúc đặt hàng).
+// Lọc theo tháng: ?from=2026-01&to=2026-12 (hoặc theo ngày: ?from=2026-01-15&to=2026-02-15)
 const express = require('express');
 const db = require('../../db');
 const { badRequest } = require('../../errors');
+const { money } = require('../../status');
 
 const router = express.Router();
 
-function readMonth(value, label) {
+// 'YYYY-MM' → ngày đầu tháng (from) / ngày cuối tháng (to); 'YYYY-MM-DD' giữ nguyên
+function readDate(value, label, endOfMonth) {
   if (!value) return null;
-  if (!/^\d{4}-\d{2}$/.test(value)) throw badRequest(`${label} phải có dạng YYYY-MM`);
-  return value + '-01';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  if (!/^\d{4}-\d{2}$/.test(value)) throw badRequest(`${label} phải có dạng YYYY-MM hoặc YYYY-MM-DD`);
+  if (!endOfMonth) return value + '-01';
+  const [y, m] = value.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${value}-${String(lastDay).padStart(2, '0')}`;
 }
 
 router.get('/admin/reports', async (req, res) => {
-  const from = readMonth(req.query.from, 'from') || '0001-01-01';
-  const to = readMonth(req.query.to, 'to') || '9999-12-01';
+  const from = readDate(req.query.from, 'from', false) || '1900-01-01';
+  const to = readDate(req.query.to, 'to', true) || '9999-12-31';
   const range = [from, to];
 
-  const byShop = await db.query(
-    `SELECT s.shop_id, s.name, sum(r.completed_orders) AS completed_orders,
-            sum(r.gross_revenue) AS gross_revenue, sum(r.platform_commission) AS platform_commission
-       FROM shop_monthly_revenue r JOIN shops s USING (shop_id)
-      WHERE r.month BETWEEN $1 AND $2
-      GROUP BY s.shop_id, s.name ORDER BY gross_revenue DESC`,
-    range
-  );
-  const byCategory = await db.query(
-    `SELECT c.category_id, c.name, sum(r.units_sold) AS units_sold,
-            sum(r.gross_revenue) AS gross_revenue, sum(r.platform_commission) AS platform_commission
-       FROM category_monthly_revenue r JOIN categories c USING (category_id)
-      WHERE r.month BETWEEN $1 AND $2
-      GROUP BY c.category_id, c.name ORDER BY gross_revenue DESC`,
-    range
-  );
-  const byMonth = await db.query(
-    `SELECT to_char(month, 'YYYY-MM') AS month, sum(completed_orders) AS completed_orders,
-            sum(gross_revenue) AS gross_revenue, sum(platform_commission) AS platform_commission
-       FROM shop_monthly_revenue WHERE month BETWEEN $1 AND $2
-      GROUP BY month ORDER BY month`,
-    range
-  );
+  const byShop = await db.query('SELECT * FROM fn_revenue_by_shop($1::date, $2::date)', range);
+  const byCategory = await db.query('SELECT * FROM fn_revenue_by_category($1::date, $2::date)', range);
+  const byMonth = await db.query("SELECT * FROM fn_revenue_by_time($1::date, $2::date, 'month', NULL)", range);
   const cancelRate = await db.query(
-    `SELECT s.shop_id, s.name, r.total_orders, r.cancelled_orders, r.cancel_rate
-       FROM shop_cancellation_rate r JOIN shops s USING (shop_id) ORDER BY r.cancel_rate DESC, s.shop_id`
+    `SELECT s.shop_id, s.shop_name, r.*
+       FROM shops s CROSS JOIN LATERAL fn_cancel_rate($1::date, $2::date, s.shop_id) r
+      ORDER BY r.cancel_rate_pct DESC, s.shop_id`,
+    range
   );
-  const topProducts = await db.query(
-    `SELECT ps.product_id, ps.name, s.name AS shop_name, ps.units_sold, ps.gross_revenue
-       FROM product_sales ps JOIN shops s USING (shop_id)
-      ORDER BY ps.units_sold DESC, ps.gross_revenue DESC LIMIT 10`
-  );
+  const overallCancel = await db.queryOne('SELECT * FROM fn_cancel_rate($1::date, $2::date, NULL)', range);
+  const topProducts = await db.query('SELECT * FROM fn_top_products(10, $1::date, $2::date, NULL)', range);
 
-  const sum = (rows, key) => rows.reduce((total, r) => total + Number(r[key] || 0), 0);
-  const money = (r) => ({
-    completedOrders: r.completed_orders, grossRevenue: r.gross_revenue, platformCommission: r.platform_commission,
+  const revenue = (r) => ({
+    completedOrders: r.order_count,
+    grossRevenue: money(r.total_revenue),
+    platformCommission: money(r.total_commission),
   });
+  const sum = (rows, key) => rows.reduce((total, r) => total + Number(r[key] || 0), 0);
+  const shops = byShop.map((r) => ({ shopId: r.shop_id, shopName: r.shop_name, ...revenue(r) }));
 
   res.json({
     summary: {
-      completedOrders: sum(byMonth, 'completed_orders'),
-      grossRevenue: sum(byMonth, 'gross_revenue'),
-      platformCommission: sum(byMonth, 'platform_commission'),
+      completedOrders: sum(byShop, 'order_count'),
+      grossRevenue: money(sum(byShop, 'total_revenue')),
+      platformCommission: money(sum(byShop, 'total_commission')),
+      totalOrders: overallCancel.total_orders,
+      cancelledOrders: overallCancel.canceled_orders,
+      cancelRate: Number(overallCancel.cancel_rate_pct), // phần trăm
     },
-    revenueByShop: byShop.map((r) => ({ shopId: r.shop_id, shopName: r.name, ...money(r) })),
+    // Mọi shop (kể cả chưa có doanh thu), doanh thu giảm dần
+    revenueByShop: shops,
+    // Mọi danh mục; doanh thu danh mục cha đã cộng dồn danh mục con
     revenueByCategory: byCategory.map((r) => ({
-      categoryId: r.category_id, categoryName: r.name, unitsSold: r.units_sold,
-      grossRevenue: r.gross_revenue, platformCommission: r.platform_commission,
+      categoryId: r.category_id, categoryName: r.category_name,
+      grossRevenue: money(r.total_revenue), platformCommission: money(r.total_commission),
     })),
-    revenueByMonth: byMonth.map((r) => ({ month: r.month, ...money(r) })),
+    revenueByMonth: byMonth.map((r) => ({ month: r.period.slice(0, 7), ...revenue(r) })),
     cancelRate: cancelRate.map((r) => ({
-      shopId: r.shop_id, shopName: r.name, totalOrders: r.total_orders,
-      cancelledOrders: r.cancelled_orders, cancelRate: r.cancel_rate,
+      shopId: r.shop_id, shopName: r.shop_name, totalOrders: r.total_orders,
+      cancelledOrders: r.canceled_orders, cancelRate: Number(r.cancel_rate_pct), // phần trăm
     })),
-    topShops: byShop.slice(0, 5).map((r) => ({ shopId: r.shop_id, shopName: r.name, ...money(r) })),
+    topShops: shops.filter((s) => s.completedOrders > 0).slice(0, 5),
     topProducts: topProducts.map((r) => ({
-      productId: r.product_id, name: r.name, shopName: r.shop_name,
-      unitsSold: r.units_sold, grossRevenue: r.gross_revenue,
+      productId: r.product_id, name: r.product_name, shopName: r.shop_name,
+      unitsSold: r.total_sold, grossRevenue: money(r.total_revenue),
     })),
   });
 });

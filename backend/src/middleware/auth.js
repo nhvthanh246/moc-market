@@ -11,8 +11,8 @@ function signToken(accountId) {
 // Lấy thông tin tài khoản + gian hàng (nếu có) từ database
 async function loadUser(accountId) {
   return db.queryOne(
-    `SELECT a.account_id, a.username, a.email, a.phone, a.full_name, a.role, a.status, a.created_at,
-            s.shop_id, s.name AS shop_name, s.status AS shop_status
+    `SELECT a.account_id, a.username, a.email, a.phone_number, a.full_name, a.role, a.status, a.created_at,
+            s.shop_id, s.shop_name, s.status AS shop_status
        FROM accounts a
        LEFT JOIN shops s ON s.owner_id = a.account_id
       WHERE a.account_id = $1`,
@@ -26,7 +26,7 @@ function userJson(row) {
     id: row.account_id,
     username: row.username,
     email: row.email,
-    phone: row.phone,
+    phone: row.phone_number,
     fullName: row.full_name,
     role: row.role,                 // 'customer' hoặc 'admin'
     isSeller: row.shop_id != null,  // seller = tài khoản có gian hàng

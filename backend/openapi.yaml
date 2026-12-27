@@ -1,17 +1,27 @@
 openapi: 3.0.3
 info:
   title: Mộc Market API
-  version: 1.0.0
+  version: 2.0.0
   description: |
-    REST API cho sàn thương mại điện tử Mộc Market (Express + PostgreSQL).
+    REST API cho sàn thương mại điện tử Mộc Market (Express + PostgreSQL), dùng database
+    "Chỉnh sửa v1" trong `docs/database/` (14 bảng, 6 view, 9 function, 11 trigger).
 
-    - Tiền tệ: số nguyên, đơn vị VND.
+    - Tiền tệ: số nguyên, đơn vị VND (database lưu NUMERIC(12,2), backend làm tròn).
     - Xác thực: gửi header `Authorization: Bearer <token>` (token lấy từ /auth/login).
     - Vai trò: **customer**; **seller** = tài khoản có gian hàng (`isSeller: true`); **admin**.
     - Mọi lỗi có dạng `{ "error": { "code": "...", "message": "<tiếng Việt>" } }`.
-      Mã HTTP: 400 dữ liệu sai / vi phạm quy tắc nghiệp vụ, 401 chưa đăng nhập,
+      Mã HTTP: 400 dữ liệu sai / vi phạm quy tắc nghiệp vụ (lỗi RAISE từ trigger/function → `BUSINESS_RULE`,
+      giữ nguyên văn thông báo, tên trạng thái đơn được dịch sang tiếng Việt), 401 chưa đăng nhập,
       403 không có quyền hoặc tài khoản bị khóa, 404 không tìm thấy, 409 trùng / đang được sử dụng.
-    - Trạng thái đơn: pending → confirmed → shipping → delivered → completed; hủy (cancelled) khi còn pending/confirmed.
+    - Trạng thái đơn (mã API ↔ giá trị DB): pending ↔ Pending confirmation, confirmed ↔ Confirmed,
+      shipping ↔ In Transit, delivered ↔ Delivered, completed ↔ Completed, cancelled ↔ Canceled,
+      failed ↔ Failed (giao hàng thất bại).
+      Luồng: pending → confirmed → shipping → delivered → completed; hủy (cancelled) khi còn pending/confirmed;
+      đang giao có thể thành failed. Hủy / giao thất bại tự hoàn tồn kho; hủy hoàn lượt voucher.
+    - Thanh toán: method cod | bank_transfer | e_wallet | card (DB: COD | bank_transfer | e-wallet | card);
+      status pending | succeeded | failed (DB: pending | success | failed).
+      Đơn chỉ hoàn thành (completed) khi đã có thanh toán thành công.
+    - Trường không bắt buộc có thể bỏ hẳn khỏi body (coi như null).
 servers:
   - url: http://localhost:3000
     description: Máy cá nhân
@@ -31,13 +41,19 @@ components:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
     id: { name: id, in: path, required: true, schema: { type: integer } }
+    addressId:
+      name: id
+      in: path
+      required: true
+      description: Chuỗi địa chỉ (address_name), URL-encode (vd "/" → %2F)
+      schema: { type: string }
     variantId: { name: variantId, in: path, required: true, schema: { type: integer } }
     page: { name: page, in: query, schema: { type: integer, default: 1 } }
     size: { name: size, in: query, schema: { type: integer, default: 20, maximum: 100 } }
     orderStatus:
       name: status
       in: query
-      schema: { type: string, enum: [pending, confirmed, shipping, delivered, completed, cancelled] }
+      schema: { type: string, enum: [pending, confirmed, shipping, delivered, completed, cancelled, failed] }
   responses:
     Error:
       description: Lỗi
@@ -53,7 +69,7 @@ components:
           type: object
           properties:
             code: { type: string, example: BUSINESS_RULE }
-            message: { type: string, example: SKU P01-CC chỉ còn 5 sản phẩm }
+            message: { type: string, example: 'Biến thể 2 không đủ hàng (còn 5, cần 8)' }
     User:
       type: object
       properties:
@@ -83,30 +99,31 @@ components:
         id: { type: integer }
         parentId: { type: integer, nullable: true }
         name: { type: string }
-        commissionRate: { type: number, example: 0.05 }
+        commissionRate: { type: number, example: 0.05, description: 'Tỉ lệ hoa hồng 0..1' }
         children: { type: array, items: { $ref: '#/components/schemas/Category' } }
     Variant:
       type: object
       properties:
         id: { type: integer }
         productId: { type: integer }
-        sku: { type: string }
+        sku: { type: string, example: P01-TC }
+        label: { type: string, example: Tiêu chuẩn, description: 'Cột variants.type' }
         color: { type: string, nullable: true }
         size: { type: string, nullable: true }
-        label: { type: string, example: Tiêu chuẩn }
         price: { type: integer }
         stockQuantity: { type: integer }
-        isActive: { type: boolean }
+        imageUrl: { type: string, nullable: true, example: /images/product_headphones.jpg }
     VariantInput:
       type: object
-      required: [sku, price]
+      required: [price]
       properties:
-        sku: { type: string }
+        sku: { type: string, description: 'Để trống / không gửi: tạo mới thì tự sinh "SP<productId>-<variantId>", sửa thì giữ nguyên' }
+        label: { type: string, description: 'Lưu vào cột type; để trống thì ghép từ màu / size (hoặc "Mặc định")' }
         color: { type: string }
         size: { type: string }
         price: { type: integer, minimum: 1 }
-        stockQuantity: { type: integer, minimum: 0 }
-        isActive: { type: boolean, default: true }
+        stockQuantity: { type: integer, minimum: 0, default: 0 }
+        imageUrl: { type: string, description: 'Tạo: không gửi thì dùng imageUrl của sản phẩm. Sửa: không gửi thì giữ nguyên' }
     Product:
       type: object
       properties:
@@ -116,24 +133,22 @@ components:
         categoryId: { type: integer }
         categoryName: { type: string }
         name: { type: string }
-        description: { type: string }
-        imageUrl: { type: string, example: /images/product_headphones.jpg }
+        description: { type: string, nullable: true }
+        imageUrl: { type: string, nullable: true, example: /images/product_headphones.jpg, description: 'Ảnh đại diện = MIN(image_url) các biến thể' }
         status: { type: string, enum: [active, hidden, discontinued] }
         minPrice: { type: integer }
         maxPrice: { type: integer }
         totalStock: { type: integer }
         avgRating: { type: number, nullable: true }
         ratingCount: { type: integer }
-        variants:
-          type: array
-          description: 'GET /products: biến thể đang bán; GET /seller/products: mọi biến thể (có isActive)'
-          items: { $ref: '#/components/schemas/Variant' }
+        soldCount: { type: integer, description: Số lượng đã bán trong các đơn Completed }
+        createdAt: { type: string, format: date-time }
+        variants: { type: array, items: { $ref: '#/components/schemas/Variant' } }
     ProductDetail:
       allOf:
         - $ref: '#/components/schemas/Product'
         - type: object
           properties:
-            variants: { type: array, items: { $ref: '#/components/schemas/Variant' } }
             ratingBreakdown: { type: object, example: { "1": 0, "2": 0, "3": 0, "4": 1, "5": 3 } }
     ProductInput:
       type: object
@@ -142,29 +157,23 @@ components:
         categoryId: { type: integer }
         name: { type: string }
         description: { type: string }
-        imageUrl: { type: string }
+        imageUrl: { type: string, description: 'Tạo: ảnh mặc định cho các biến thể. Sửa: có gửi thì cập nhật ảnh mọi biến thể, không gửi thì giữ nguyên' }
         variants:
-          description: Bắt buộc khi tạo mới (ít nhất 1)
+          description: Bắt buộc khi tạo mới (ít nhất 1) — sản phẩm và biến thể được tạo trong cùng transaction
           type: array
           items: { $ref: '#/components/schemas/VariantInput' }
     Address:
       type: object
       properties:
-        id: { type: integer }
-        label: { type: string, example: Nhà riêng }
-        recipientName: { type: string }
-        recipientPhone: { type: string }
-        addressLine: { type: string }
+        id: { type: string, description: 'Chính là chuỗi địa chỉ (address_name)', example: '227 Nguyễn Văn Cừ, Quận 5, TP.HCM' }
+        addressLine: { type: string, example: '227 Nguyễn Văn Cừ, Quận 5, TP.HCM' }
         isDefault: { type: boolean }
     AddressInput:
       type: object
-      required: [label, recipientName, recipientPhone, addressLine]
+      required: [addressLine]
       properties:
-        label: { type: string }
-        recipientName: { type: string }
-        recipientPhone: { type: string }
         addressLine: { type: string }
-        isDefault: { type: boolean }
+        isDefault: { type: boolean, description: 'true = đặt làm mặc định; false bị bỏ qua (không bỏ được địa chỉ mặc định)' }
     Cart:
       type: object
       properties:
@@ -185,9 +194,13 @@ components:
                     variantId: { type: integer }
                     productId: { type: integer }
                     productName: { type: string }
-                    imageUrl: { type: string }
+                    imageUrl: { type: string, nullable: true }
                     sku: { type: string }
                     label: { type: string }
+                    color: { type: string, nullable: true }
+                    size: { type: string, nullable: true }
+                    categoryId: { type: integer }
+                    categoryName: { type: string }
                     price: { type: integer }
                     quantity: { type: integer }
                     stockQuantity: { type: integer }
@@ -202,19 +215,14 @@ components:
         customerEmail: { type: string }
         shopId: { type: integer }
         shopName: { type: string }
-        status: { type: string }
-        recipientName: { type: string }
-        recipientPhone: { type: string }
-        shippingAddress: { type: string }
-        subtotal: { type: integer }
+        status: { type: string, enum: [pending, confirmed, shipping, delivered, completed, cancelled, failed] }
+        shippingAddress: { type: string, description: Bản chụp địa chỉ lúc đặt }
+        subtotal: { type: integer, description: Tiền hàng (trước giảm giá, không gồm phí ship) }
         shippingFee: { type: integer }
         discountAmount: { type: integer }
         totalAmount: { type: integer }
         voucherCode: { type: string, nullable: true }
-        cancelReason: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
-        cancelledAt: { type: string, format: date-time, nullable: true }
-        completedAt: { type: string, format: date-time, nullable: true }
         items:
           type: array
           items:
@@ -222,12 +230,13 @@ components:
             properties:
               variantId: { type: integer }
               productId: { type: integer }
-              productName: { type: string }
-              variantLabel: { type: string }
-              imageUrl: { type: string }
-              unitPrice: { type: integer }
+              productName: { type: string, description: Tên sản phẩm hiện tại }
+              variantLabel: { type: string, description: 'variants.type hiện tại' }
+              imageUrl: { type: string, nullable: true, description: 'variants.image_url' }
+              unitPrice: { type: integer, description: Giá chụp lúc đặt }
               quantity: { type: integer }
               lineTotal: { type: integer }
+              commissionRate: { type: number, example: 0.05, description: Tỉ lệ hoa hồng chụp lúc đặt }
               rating: { type: integer, nullable: true }
         payments:
           type: array
@@ -236,59 +245,53 @@ components:
             properties:
               id: { type: integer }
               method: { type: string, enum: [cod, bank_transfer, e_wallet, card] }
-              status: { type: string, enum: [pending, succeeded, failed, refunded] }
+              status: { type: string, enum: [pending, succeeded, failed] }
               amount: { type: integer }
-              paidAt: { type: string, nullable: true }
+              createdAt: { type: string, format: date-time }
         shipment:
           nullable: true
+          description: Có từ khi bàn giao vận chuyển (shipping)
           type: object
           properties:
             carrierId: { type: integer }
             carrierName: { type: string }
             trackingCode: { type: string }
-            deliveredAt: { type: string, nullable: true }
     Voucher:
       type: object
+      description: Voucher chỉ giảm số tiền cố định; tiền giảm = min(discountValue, tiền hàng)
       properties:
         id: { type: integer }
         code: { type: string }
         shopId: { type: integer, nullable: true, description: null = voucher toàn sàn }
-        discountType: { type: string, enum: [fixed, percent] }
         discountValue: { type: integer }
-        maxDiscount: { type: integer, nullable: true }
         minOrderValue: { type: integer }
         startAt: { type: string, format: date-time }
         endAt: { type: string, format: date-time }
         usageLimit: { type: integer }
         usedCount: { type: integer }
-        refundUsageOnCancel: { type: boolean }
     VoucherInput:
       type: object
-      required: [code, discountType, discountValue, startAt, endAt, usageLimit]
+      required: [code, discountValue, startAt, endAt, usageLimit]
       properties:
-        code: { type: string }
-        discountType: { type: string, enum: [fixed, percent] }
-        discountValue: { type: integer }
-        maxDiscount: { type: integer }
+        code: { type: string, description: Tự viết hoa }
+        discountValue: { type: integer, minimum: 1 }
         minOrderValue: { type: integer, default: 0 }
         startAt: { type: string, format: date-time }
         endAt: { type: string, format: date-time }
-        usageLimit: { type: integer }
-        refundUsageOnCancel: { type: boolean, default: true }
+        usageLimit: { type: integer, minimum: 1 }
     Shop:
       type: object
       properties:
         id: { type: integer }
         name: { type: string }
-        description: { type: string }
         status: { type: string, enum: [pending, active, suspended, closed] }
         ownerEmail: { type: string, description: 'Chỉ có ở /seller/shop và /admin/shops' }
     Carrier:
       type: object
+      description: Đơn vị vận chuyển (bảng shipments)
       properties:
         id: { type: integer }
         name: { type: string }
-        isActive: { type: boolean }
 
 paths:
   # ---------------------------------------------------------------- Auth
@@ -298,6 +301,7 @@ paths:
       summary: Đăng ký (tài khoản mới là customer)
       security: []
       requestBody:
+        description: 'fullName không gửi thì dùng username. Tài khoản mới có sẵn giỏ hàng (trigger).'
         content:
           application/json:
             schema:
@@ -373,7 +377,7 @@ paths:
   /carriers:
     get:
       tags: [Catalog]
-      summary: Đơn vị vận chuyển đang hoạt động
+      summary: Đơn vị vận chuyển
       security: []
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Carrier' } } } } }
@@ -396,16 +400,16 @@ paths:
   /products:
     get:
       tags: [Catalog]
-      summary: Danh sách sản phẩm đang bán của shop đang hoạt động (kèm biến thể đang bán)
+      summary: Tìm sản phẩm đang bán của shop đang hoạt động bằng fn_search_products (kèm biến thể)
       security: []
       parameters:
-        - { name: q, in: query, schema: { type: string }, description: Tìm theo tên }
+        - { name: q, in: query, schema: { type: string }, description: Tìm theo tên (không phân biệt hoa thường) }
         - { name: categoryId, in: query, schema: { type: integer }, description: Gồm cả danh mục con }
-        - { name: minPrice, in: query, schema: { type: integer } }
+        - { name: minPrice, in: query, schema: { type: integer }, description: Có ít nhất 1 biến thể giá trong khoảng }
         - { name: maxPrice, in: query, schema: { type: integer } }
         - { name: minRating, in: query, schema: { type: number } }
-        - { name: shopId, in: query, schema: { type: integer } }
-        - { name: sort, in: query, schema: { type: string, enum: [newest, price_asc, price_desc, rating] } }
+        - { name: shopId, in: query, schema: { type: integer }, description: Lọc thêm ở backend }
+        - { name: sort, in: query, schema: { type: string, enum: [best_selling, newest, price_asc, price_desc, rating], default: best_selling } }
         - { $ref: '#/components/parameters/page' }
         - { $ref: '#/components/parameters/size' }
       responses:
@@ -436,7 +440,7 @@ paths:
       security: []
       parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/size' }]
       responses:
-        '200': { description: 'items: [{ id, comment, rating, variantLabel, customerName, createdAt }]' }
+        '200': { description: 'items: [{ id, orderId, productId, variantId, comment, rating, variantLabel, customerName, createdAt }] — id = thời điểm bình luận (micro giây), vì bảng reviews không có cột id' }
 
   /reviews:
     get:
@@ -458,28 +462,29 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Address' } } } } }
     post:
       tags: [Customer]
-      summary: Thêm địa chỉ (địa chỉ đầu tiên tự là mặc định)
+      summary: Thêm địa chỉ (địa chỉ đầu tiên tự là mặc định; isDefault true thì địa chỉ mặc định cũ tự tắt)
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/AddressInput' } } } }
       responses:
-        '201': { description: Đã tạo }
+        '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/Address' } } } }
+        '409': { description: Địa chỉ đã có trong sổ }
   /addresses/{id}:
-    parameters: [{ $ref: '#/components/parameters/id' }]
+    parameters: [{ $ref: '#/components/parameters/addressId' }]
     put:
       tags: [Customer]
-      summary: Sửa địa chỉ
+      summary: Sửa địa chỉ (đổi address_name; đơn cũ giữ bản chụp địa chỉ)
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/AddressInput' } } } }
       responses:
         '200': { description: OK }
     delete:
       tags: [Customer]
-      summary: Xóa địa chỉ (nếu là mặc định, địa chỉ khác thành mặc định)
+      summary: Xóa địa chỉ (nếu là mặc định và còn địa chỉ khác, địa chỉ đầu tiên theo thứ tự tên thành mặc định)
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
   /addresses/{id}/default:
     post:
       tags: [Customer]
       summary: Đặt làm địa chỉ mặc định
-      parameters: [{ $ref: '#/components/parameters/id' }]
+      parameters: [{ $ref: '#/components/parameters/addressId' }]
       responses:
         '200': { description: OK }
   /cart:
@@ -497,14 +502,14 @@ paths:
     parameters: [{ $ref: '#/components/parameters/variantId' }]
     put:
       tags: [Customer]
-      summary: Đặt số lượng của biến thể trong giỏ (0 = xóa)
+      summary: Đặt số lượng tuyệt đối của biến thể trong giỏ (0 = xóa). Tăng → fn_add_to_cart(phần chênh), giảm → UPDATE
       requestBody:
         content:
           application/json:
             schema: { type: object, required: [quantity], properties: { quantity: { type: integer, minimum: 0 } } }
       responses:
         '200': { description: OK }
-        '400': { description: Vượt tồn kho }
+        '400': { description: 'Vượt tồn kho, sản phẩm/shop không mở bán... (BUSINESS_RULE từ fn_add_to_cart)' }
     delete:
       tags: [Customer]
       summary: Bỏ biến thể khỏi giỏ
@@ -531,24 +536,22 @@ paths:
               properties:
                 code: { type: string }
                 shopId: { type: integer }
-                subtotal: { type: integer }
-                shippingFee: { type: integer, default: 30000 }
+                subtotal: { type: integer, description: Tiền hàng của shop đó }
       responses:
-        '200': { description: '{ valid: true, discount, voucher }' }
+        '200': { description: '{ valid: true, discount = min(discountValue, subtotal), voucher }' }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
   /orders/checkout:
     post:
       tags: [Customer]
-      summary: Đặt hàng từ giỏ — tách mỗi shop một đơn (hàm SQL checkout), phí ship 30.000đ/đơn, tạo thanh toán pending
+      summary: Đặt hàng từ giỏ — 1 transaction, gọi fn_place_order cho từng shop (theo shop_id tăng dần), phí ship 30.000đ/đơn, tạo thanh toán pending
       requestBody:
         content:
           application/json:
             schema:
               type: object
-              required: [addressId]
               properties:
-                addressId: { type: integer }
+                addressId: { type: string, nullable: true, description: 'address_name của địa chỉ; null / không gửi = địa chỉ mặc định' }
                 voucherCodes: { type: object, additionalProperties: { type: string }, example: { "2": "MOC10", "1": "MOCMARKET20K" } }
                 paymentMethods: { type: object, additionalProperties: { type: string, enum: [cod, bank_transfer, e_wallet, card] }, example: { "1": "e_wallet" } }
       responses:
@@ -575,16 +578,15 @@ paths:
   /orders/{id}/cancel:
     post:
       tags: [Customer]
-      summary: Hủy đơn (pending/confirmed). Hoàn kho, hoàn lượt voucher, thanh toán pending → failed
+      summary: Hủy đơn (pending/confirmed). Trigger hoàn kho, hoàn lượt voucher; thanh toán pending → failed. (reason nếu gửi bị bỏ qua)
       parameters: [{ $ref: '#/components/parameters/id' }]
-      requestBody: { content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } } }
       responses:
         '200': { description: Đơn sau khi hủy }
         '400': { $ref: '#/components/responses/Error' }
   /orders/{id}/complete:
     post:
       tags: [Customer]
-      summary: Xác nhận đã nhận hàng (delivered → completed); COD được đánh dấu đã thu tiền
+      summary: 'Xác nhận đã nhận hàng (delivered → completed). COD còn pending: ghi nhận success trước trong cùng transaction; thanh toán online chưa trả → 400'
       parameters: [{ $ref: '#/components/parameters/id' }]
       responses:
         '200': { description: OK }
@@ -599,20 +601,20 @@ paths:
   /orders/{id}/items/{variantId}/rating:
     post:
       tags: [Customer]
-      summary: Chấm sao 1–5 (một lần, đơn đã hoàn thành)
+      summary: Chấm sao 1–5 bằng fn_review_item (một lần, đơn đã hoàn thành)
       parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/variantId' }]
-      requestBody: { content: { application/json: { schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, stars: { type: integer, description: 'Tên khác, dùng khi không có rating' } } } } } }
       responses:
         '200': { description: OK }
         '400': { $ref: '#/components/responses/Error' }
   /orders/{id}/items/{variantId}/reviews:
     post:
       tags: [Customer]
-      summary: Viết bình luận (nhiều lần, đơn đã hoàn thành)
+      summary: Viết bình luận bằng fn_review_item (nhiều lần, đơn đã hoàn thành)
       parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/variantId' }]
       requestBody: { content: { application/json: { schema: { type: object, required: [comment], properties: { comment: { type: string } } } } } }
       responses:
-        '201': { description: Đã tạo }
+        '201': { description: '{ id, orderId, productId, variantId, comment, rating, variantLabel, customerName, createdAt }' }
 
   # ---------------------------------------------------------------- Seller
   /seller/shop:
@@ -625,14 +627,14 @@ paths:
     post:
       tags: [Seller]
       summary: Đăng ký mở gian hàng (trạng thái pending, chờ admin duyệt)
-      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, description: { type: string } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string } } } } } }
       responses:
         '201': { description: Đã tạo }
-        '409': { description: Đã có gian hàng / trùng tên }
+        '409': { description: Đã có gian hàng }
     put:
       tags: [Seller]
-      summary: Sửa tên, mô tả gian hàng
-      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, description: { type: string } } } } } }
+      summary: Đổi tên gian hàng
+      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string } } } } } }
       responses:
         '200': { description: OK }
   /seller/products:
@@ -644,7 +646,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Product' } } } } }
     post:
       tags: [Seller]
-      summary: Thêm sản phẩm kèm biến thể
+      summary: Thêm sản phẩm kèm biến thể (cùng 1 transaction)
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ProductInput' } } } }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/ProductDetail' } } } }
@@ -652,21 +654,15 @@ paths:
     parameters: [{ $ref: '#/components/parameters/id' }]
     get:
       tags: [Seller]
-      summary: Chi tiết sản phẩm (gồm biến thể đã tắt)
+      summary: Chi tiết sản phẩm (mọi trạng thái)
       responses:
         '200': { description: OK }
     put:
       tags: [Seller]
-      summary: Sửa thông tin chung (categoryId, name, description, imageUrl)
+      summary: 'Sửa thông tin chung (categoryId, name, description; imageUrl nếu có = ảnh mọi biến thể). Không có API xóa sản phẩm: dùng hide / discontinue'
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ProductInput' } } } }
       responses:
         '200': { description: OK }
-    delete:
-      tags: [Seller]
-      summary: Xóa sản phẩm chưa ai mua (đã có đơn → 409, hãy dùng discontinue)
-      responses:
-        '204': { $ref: '#/components/responses/NoContent' }
-        '409': { $ref: '#/components/responses/Error' }
   /seller/products/{id}/hide:
     post: { tags: [Seller], summary: Ẩn sản phẩm, parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK } } }
   /seller/products/{id}/show:
@@ -685,15 +681,17 @@ paths:
     parameters: [{ $ref: '#/components/parameters/variantId' }]
     put:
       tags: [Seller]
-      summary: Sửa biến thể (SKU, màu, size, giá, tồn kho, bật/tắt)
+      summary: Sửa biến thể (SKU, nhãn, màu, size, giá, tồn kho, ảnh)
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/VariantInput' } } } }
       responses:
         '200': { description: OK }
     delete:
       tags: [Seller]
-      summary: Xóa biến thể (không xóa được biến thể cuối cùng hoặc đã có người mua)
+      summary: Xóa biến thể (bỏ khỏi giỏ khách). Biến thể cuối cùng → 400 BUSINESS_RULE (trigger); đã có trong đơn → 409 IN_USE
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /seller/vouchers:
     get:
       tags: [Seller]
@@ -702,7 +700,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Voucher' } } } } }
     post:
       tags: [Seller]
-      summary: Tạo voucher của shop
+      summary: Tạo voucher của shop (giảm số tiền cố định)
       requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/VoucherInput' } } } }
       responses:
         '201': { description: Đã tạo }
@@ -738,28 +736,30 @@ paths:
   /seller/orders/{id}/reject:
     post:
       tags: [Seller]
-      summary: Từ chối đơn (→ cancelled), bắt buộc lý do
+      summary: Từ chối đơn chưa bàn giao (→ cancelled). Hoàn kho, hoàn lượt voucher. (reason nếu gửi bị bỏ qua)
       parameters: [{ $ref: '#/components/parameters/id' }]
-      requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string } } } } } }
       responses:
         '200': { description: OK }
   /seller/orders/{id}/ship:
     post:
       tags: [Seller]
-      summary: Bàn giao vận chuyển — tạo vận đơn (confirmed → shipping)
+      summary: Bàn giao vận chuyển (confirmed → shipping) — gán đơn vị vận chuyển + mã vận đơn (bắt buộc, duy nhất) trong 1 câu UPDATE
       parameters: [{ $ref: '#/components/parameters/id' }]
       requestBody: { content: { application/json: { schema: { type: object, required: [carrierId, trackingCode], properties: { carrierId: { type: integer }, trackingCode: { type: string } } } } } }
       responses:
         '200': { description: OK }
+        '409': { description: Mã vận đơn đã tồn tại }
   /seller/orders/{id}/deliver:
     post: { tags: [Seller], summary: Đã giao (shipping → delivered), parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK } } }
+  /seller/orders/{id}/fail:
+    post: { tags: [Seller], summary: 'Giao hàng thất bại (shipping → failed). Trigger hoàn kho; thanh toán pending → failed', parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK } } }
   /seller/stats:
     get:
       tags: [Seller]
-      summary: Thống kê shop (doanh thu theo ngày/tháng, bán chạy, sắp hết hàng)
+      summary: 'Thống kê shop từ fn_revenue_by_time / fn_top_products / fn_cancel_rate: doanh thu (tiền hàng đơn Completed), hoa hồng sàn, bán chạy, sắp hết hàng (tồn ≤ 5)'
       parameters: [{ name: days, in: query, schema: { type: integer, default: 30 } }]
       responses:
-        '200': { description: '{ revenueByDay, revenueByMonth, bestSellers, lowStock, orderCounts }' }
+        '200': { description: '{ summary: { completedOrders, grossRevenue, platformCommission, netRevenue, totalOrders, cancelledOrders, cancelRate (%) }, revenueByDay: [{ day, orders, revenue, commission }], revenueByMonth: [{ month, completedOrders, grossRevenue, platformCommission, netRevenue }], bestSellers, lowStock, orderCounts: { <status>: n } }' }
 
   # ---------------------------------------------------------------- Admin
   /admin/users:
@@ -813,13 +813,13 @@ paths:
     parameters: [{ $ref: '#/components/parameters/id' }]
     put:
       tags: [Admin]
-      summary: Sửa danh mục (tên, cha, hoa hồng) — chặn vòng lặp
+      summary: Sửa danh mục (tên, cha, hoa hồng) — backend chặn chu trình nhiều cấp; đơn đã đặt giữ tỉ lệ hoa hồng đã chụp
       requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, parentId: { type: integer }, commissionRate: { type: number } } } } } }
       responses:
         '200': { description: OK }
     delete:
       tags: [Admin]
-      summary: Xóa danh mục trống
+      summary: Xóa danh mục trống (còn danh mục con / sản phẩm → 409)
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
   /admin/vouchers:
@@ -850,26 +850,27 @@ paths:
   /admin/carriers:
     get:
       tags: [Admin]
-      summary: Đơn vị vận chuyển (cả đã ngừng)
+      summary: Đơn vị vận chuyển
       responses:
         '200': { description: OK }
     post:
       tags: [Admin]
       summary: Thêm đơn vị vận chuyển
-      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, isActive: { type: boolean } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string } } } } } }
       responses:
         '201': { description: Đã tạo }
+        '409': { description: Trùng tên }
   /admin/carriers/{id}:
     parameters: [{ $ref: '#/components/parameters/id' }]
     put:
       tags: [Admin]
-      summary: Sửa / bật / tắt đơn vị vận chuyển
-      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, isActive: { type: boolean } } } } } }
+      summary: Đổi tên đơn vị vận chuyển
+      requestBody: { content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string } } } } } }
       responses:
         '200': { description: OK }
     delete:
       tags: [Admin]
-      summary: Xóa (đã có vận đơn → 409)
+      summary: Xóa (đã có đơn dùng đơn vị này → 409)
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
   /admin/orders:
@@ -887,10 +888,11 @@ paths:
   /admin/reports:
     get:
       tags: [Admin]
-      summary: Báo cáo toàn sàn (đơn hoàn thành), đọc từ các view
+      summary: 'Báo cáo toàn sàn từ fn_revenue_by_shop / fn_revenue_by_category / fn_revenue_by_time / fn_top_products / fn_cancel_rate. Doanh thu = tiền hàng đơn Completed (không gồm ship, không trừ voucher); hoa hồng = total_commission'
       parameters:
-        - { name: from, in: query, schema: { type: string, example: 2026-01 } }
-        - { name: to, in: query, schema: { type: string, example: 2026-12 } }
+        - { name: from, in: query, schema: { type: string, example: 2026-01 }, description: 'YYYY-MM (đầu tháng) hoặc YYYY-MM-DD' }
+        - { name: to, in: query, schema: { type: string, example: 2026-12 }, description: 'YYYY-MM (cuối tháng) hoặc YYYY-MM-DD' }
       responses:
         '200':
-          description: '{ summary, revenueByShop, revenueByCategory, revenueByMonth, cancelRate, topShops, topProducts }'
+          description: '{ summary: { completedOrders, grossRevenue, platformCommission, totalOrders, cancelledOrders, cancelRate (%) }, revenueByShop: [{ shopId, shopName, completedOrders, grossRevenue, platformCommission }] (mọi shop), revenueByCategory: [{ categoryId, categoryName, grossRevenue, platformCommission }] (cha cộng dồn con), revenueByMonth: [{ month, completedOrders, grossRevenue, platformCommission }], cancelRate: [{ shopId, shopName, totalOrders, cancelledOrders, cancelRate (%) }], topShops (shop có doanh thu, tối đa 5), topProducts: [{ productId, name, shopName, unitsSold, grossRevenue }] }'
+        '400': { description: 'Sai định dạng ngày, hoặc from > to (BUSINESS_RULE)' }

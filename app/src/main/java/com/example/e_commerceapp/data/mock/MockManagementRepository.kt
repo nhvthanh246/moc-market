@@ -30,10 +30,4 @@ class MockManagementRepository(private val store: MockStore) : ManagementReposit
             store.carriers.value.map { item -> if (item.id == carrier.id) saved else item }
         }
     }
-
-    override suspend fun setCarrierActive(carrierId: String, active: Boolean) {
-        store.carriers.value = store.carriers.value.map { item ->
-            if (item.id == carrierId) item.copy(active = active) else item
-        }
-    }
 }

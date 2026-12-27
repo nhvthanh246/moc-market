@@ -15,8 +15,6 @@ class ApiVoucherRepository(private val client: ApiClient, scope: CoroutineScope)
     private val api = client.create<CatalogApi>()
     private val voucherState = MutableStateFlow<List<Voucher>>(emptyList())
 
-    private var raw: Map<String, VoucherDto> = emptyMap()
-
     override val vouchers: StateFlow<List<Voucher>> = voucherState.asStateFlow()
 
     init {
@@ -41,7 +39,6 @@ class ApiVoucherRepository(private val client: ApiClient, scope: CoroutineScope)
         }
         val byId = LinkedHashMap<Long, VoucherDto>()
         list.forEach { voucher -> byId[voucher.id] = voucher }
-        raw = byId.values.associateBy { voucher -> voucher.id.toString() }
         voucherState.value = byId.values.map { voucher -> voucher.toVoucher() }
     }
 
@@ -61,25 +58,13 @@ class ApiVoucherRepository(private val client: ApiClient, scope: CoroutineScope)
 
     override suspend fun saveVoucher(voucher: Voucher) {
         check(voucher.code.isNotBlank()) { "Vui lòng nhập mã voucher." }
-        val old = raw[voucher.id]
-        val body = voucher.toBody(refundUsageOnCancel = old?.refundUsageOnCancel ?: true)
+        val body = voucher.toBody()
         val isShopVoucher = voucher.shopId != null
         if (voucher.id.isBlank()) {
             client.call { if (isShopVoucher) api.createSellerVoucher(body) else api.createAdminVoucher(body) }
         } else {
             val id = idToLong(voucher.id, "voucher")
             client.call { if (isShopVoucher) api.updateSellerVoucher(id, body) else api.updateAdminVoucher(id, body) }
-        }
-        refresh()
-    }
-
-    override suspend fun setVoucherActive(voucherId: String, active: Boolean) {
-        val voucher = raw[voucherId]
-        checkNotNull(voucher) { "Không tìm thấy voucher." }
-        if (voucher.isActive == active) return
-        val body = voucher.toBody(active)
-        client.call {
-            if (voucher.shopId != null) api.updateSellerVoucher(voucher.id, body) else api.updateAdminVoucher(voucher.id, body)
         }
         refresh()
     }

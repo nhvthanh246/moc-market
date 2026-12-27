@@ -18,7 +18,7 @@ fun OrderStatusBadge(status: OrderStatus, modifier: Modifier = Modifier) {
         OrderStatus.CONFIRMED -> semantic.confirmedContainer to semantic.onConfirmed
         OrderStatus.SHIPPING -> semantic.shippingContainer to semantic.onShipping
         OrderStatus.DELIVERED, OrderStatus.COMPLETED -> scheme.primaryContainer to scheme.onPrimaryContainer
-        OrderStatus.CANCELLED -> scheme.errorContainer to scheme.onErrorContainer
+        OrderStatus.CANCELLED, OrderStatus.FAILED -> scheme.errorContainer to scheme.onErrorContainer
     }
     Surface(
         modifier = modifier,

@@ -8,13 +8,12 @@ object MockData {
     const val DEMO_PASSWORD = "123456"
 
     val shops = listOf(
-        Shop("shop-sound", "Sound House", ownerEmail = "sound@example.com", description = "Thiết bị âm thanh và máy ảnh."),
-        Shop("shop-moc", "Mộc Studio", ownerEmail = DEMO_EMAIL, description = "Thời trang tối giản, chất liệu tự nhiên."),
-        Shop("shop-urban", "Urban Store", ownerEmail = "urban@example.com", description = "Giày và phụ kiện đường phố."),
-        Shop("shop-home", "Nhà Xinh", ownerEmail = "nhaxinh@example.com", description = "Đồ dùng trong nhà."),
-        Shop("shop-beauty", "Pure Beauty", ownerEmail = "beauty@example.com", description = "Mỹ phẩm chăm sóc da."),
-        Shop("shop-handmade", "Handmade House", ownerEmail = "handmade@example.com",
-            description = "Đồ thủ công.", status = ShopStatus.PENDING)
+        Shop("shop-sound", "Sound House", ownerEmail = "sound@example.com"),
+        Shop("shop-moc", "Mộc Studio", ownerEmail = DEMO_EMAIL),
+        Shop("shop-urban", "Urban Store", ownerEmail = "urban@example.com"),
+        Shop("shop-home", "Nhà Xinh", ownerEmail = "nhaxinh@example.com"),
+        Shop("shop-beauty", "Pure Beauty", ownerEmail = "beauty@example.com"),
+        Shop("shop-handmade", "Handmade House", ownerEmail = "handmade@example.com", status = ShopStatus.PENDING)
     )
 
     val categories = listOf(
@@ -42,24 +41,24 @@ object MockData {
             "Thiết kế tinh tế, chất liệu được chọn lọc dành cho cuộc sống mỗi ngày. Sản phẩm từ gian hàng $shop. Bảo hành 12 tháng, hỗ trợ đổi trả trong 7 ngày.",
             "4.8",
             listOf(
-                Variant("$id-a", "Tiêu chuẩn", price, 20, sku = "SP$id-TC"),
-                Variant("$id-b", "Cao cấp", price + 100000, 8, sku = "SP$id-CC")
+                Variant("$id-a", "Tiêu chuẩn", price, 20, sku = "SP$id-TC", color = "Mặc định", size = "Tiêu chuẩn"),
+                Variant("$id-b", "Cao cấp", price + 100000, 8, sku = "SP$id-CC", color = "Mặc định", size = "Cao cấp")
             ),
             categories.first { it.name == category }.id, shops.first { it.name == shop }.id)
 
     fun addresses() = listOf(
-        Address("addr-1", "Nhà riêng", "Nguyễn Minh Anh", "0901234567", "12 Nguyễn Văn Bảo, TP. Hồ Chí Minh", isDefault = true),
-        Address("addr-2", "Cơ quan", "Nguyễn Minh Anh", "0901234567", "2 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh")
+        Address("addr-1", "227 Nguyễn Văn Cừ, Quận 5, TP.HCM", isDefault = true),
+        Address("addr-2", "12 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM")
     )
 
     fun vouchers() = listOf(
-        Voucher("v-1", "MOC10", "shop-moc", DiscountType.PERCENT, 10, maxDiscount = 30000, minOrderValue = 150000,
+        Voucher("v-1", "MOC10", "shop-moc", 10000, minOrderValue = 150000,
             startDate = "2026-01-01", endDate = "2027-12-31", usageLimit = 100),
-        Voucher("v-2", "SOUND50K", "shop-sound", DiscountType.FIXED, 50000, minOrderValue = 500000,
+        Voucher("v-2", "SOUND50K", "shop-sound", 50000, minOrderValue = 500000,
             startDate = "2026-01-01", endDate = "2027-12-31", usageLimit = 50),
-        Voucher("v-3", "FREESHIP30", null, DiscountType.FIXED, 30000, minOrderValue = 300000,
+        Voucher("v-3", "FREESHIP30", null, 30000, minOrderValue = 300000,
             startDate = "2026-01-01", endDate = "2027-12-31", usageLimit = 500),
-        Voucher("v-4", "HETHAN", null, DiscountType.FIXED, 20000,
+        Voucher("v-4", "HETHAN", null, 20000,
             startDate = "2026-01-01", endDate = "2026-01-31", usageLimit = 10)
     )
 
@@ -82,20 +81,19 @@ object MockData {
     fun orders() = listOf(
         Order("DH1001", "Mộc Studio", "25/11/2026", OrderStatus.COMPLETED,
             listOf(OrderItem("Túi tote Everyday", "Tiêu chuẩn", 189000, 1, "2", "2-a")),
-            "Nguyễn Minh Anh - 0901234567 - 12 Nguyễn Văn Bảo, TP. Hồ Chí Minh", "shop-moc",
+            "227 Nguyễn Văn Cừ, Quận 5, TP.HCM", "shop-moc",
             customerEmail = DEMO_EMAIL, shippingFee = SHIPPING_FEE_SEED, paymentStatus = PaymentStatus.SUCCEEDED,
             shipment = Shipment("ghn", "Giao Hàng Nhanh", "GHN100100")),
         Order("DH1000", "Sound House", "18/11/2026", OrderStatus.COMPLETED,
             listOf(OrderItem("Tai nghe không dây Studio", "Tiêu chuẩn", 690000, 1, "1", "1-a", rating = 5)),
-            "Nguyễn Minh Anh - 0901234567 - 2 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh", "shop-sound",
+            "12 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM", "shop-sound",
             customerEmail = DEMO_EMAIL, shippingFee = SHIPPING_FEE_SEED, discount = 50000, voucherCode = "SOUND50K",
             paymentMethod = PaymentMethod.E_WALLET, paymentStatus = PaymentStatus.SUCCEEDED,
             shipment = Shipment("ghtk", "Giao Hàng Tiết Kiệm", "GHTK55501")),
         Order("DH0999", "Urban Store", "02/11/2026", OrderStatus.CANCELLED,
             listOf(OrderItem("Giày sneaker Urban", "Tiêu chuẩn", 549000, 1, "3", "3-a")),
-            "Nguyễn Minh Anh - 0901234567 - 12 Nguyễn Văn Bảo, TP. Hồ Chí Minh", "shop-urban",
-            customerEmail = DEMO_EMAIL, shippingFee = SHIPPING_FEE_SEED, paymentStatus = PaymentStatus.FAILED,
-            cancelReason = "Khách hàng đổi ý")
+            "227 Nguyễn Văn Cừ, Quận 5, TP.HCM", "shop-urban",
+            customerEmail = DEMO_EMAIL, shippingFee = SHIPPING_FEE_SEED, paymentStatus = PaymentStatus.FAILED)
     )
 
     fun reviews() = listOf(

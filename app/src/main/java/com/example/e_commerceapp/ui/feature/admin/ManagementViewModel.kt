@@ -41,18 +41,10 @@ class ManagementViewModel(
         }
     }
 
-    fun setVoucherActive(voucherId: String, active: Boolean) {
-        runAction { voucherRepository.setVoucherActive(voucherId, active) }
-    }
-
-    fun saveCarrier(id: String, name: String, active: Boolean, onSaved: () -> Unit) {
+    fun saveCarrier(id: String, name: String, onSaved: () -> Unit) {
         runAction {
-            management.saveCarrier(ShippingCarrier(id = id, name = name, active = active))
+            management.saveCarrier(ShippingCarrier(id = id, name = name))
             onSaved()
         }
-    }
-
-    fun setCarrierActive(carrierId: String, active: Boolean) {
-        runAction { management.setCarrierActive(carrierId, active) }
     }
 }

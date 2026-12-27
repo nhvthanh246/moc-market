@@ -91,20 +91,31 @@ class ApiProductRepository(private val client: ApiClient, scope: CoroutineScope)
         val image = relativeImageUrl(product.imageUrl)
 
         if (product.id.isBlank()) {
-            val variants = product.variants.mapIndexed { index, variant -> variant.toBody(skuOf(variant, index)) }
+            val variants = product.variants.map { variant -> variant.toBody(relativeImageUrl(variant.imageUrl)) }
             client.call { api.createProduct(NewProductBody(categoryId, product.name.trim(), description, image, variants)) }
         } else {
             val productId = idToLong(product.id, "sản phẩm")
-            client.call { api.updateProduct(productId, ProductInfoBody(categoryId, product.name.trim(), description, image)) }
-            syncVariants(productId, product.variants)
+            val old = sellerProducts[product.id]
+            val imageChanged = product.imageUrl.orEmpty() != client.absoluteUrl(old?.imageUrl).orEmpty()
+            val imageBody = if (imageChanged) image else null
+            client.call { api.updateProduct(productId, ProductInfoBody(categoryId, product.name.trim(), description, imageBody)) }
+            syncVariants(productId, product.variants, if (imageChanged) image else null)
         }
         refresh()
     }
 
-    private suspend fun syncVariants(productId: Long, variants: List<Variant>) {
-        val old = sellerProducts[productId.toString()]?.variants.orEmpty().filter { variant -> variant.isActive }
-        variants.forEachIndexed { index, variant ->
-            val body = variant.toBody(skuOf(variant, index))
+    private suspend fun syncVariants(productId: Long, variants: List<Variant>, newProductImage: String?) {
+        val old = sellerProducts[productId.toString()]?.variants.orEmpty()
+        val productImage = sellerProducts[productId.toString()]?.imageUrl
+        for (variant in variants) {
+            val oldVariant = old.find { item -> item.id.toString() == variant.id }
+            val keptImage = if (oldVariant != null && client.absoluteUrl(oldVariant.imageUrl) == variant.imageUrl) {
+                oldVariant.imageUrl
+            } else {
+                relativeImageUrl(variant.imageUrl)
+            }
+            val variantImage = newProductImage ?: keptImage ?: productImage
+            val body = variant.toBody(variantImage)
             if (variant.id.isBlank()) {
                 client.call { api.addVariant(productId, body) }
             } else {
@@ -113,19 +124,9 @@ class ApiProductRepository(private val client: ApiClient, scope: CoroutineScope)
         }
         val keptIds = variants.map { variant -> variant.id }.toSet()
         for (removed in old.filter { variant -> variant.id.toString() !in keptIds }) {
-            try {
-                client.call { api.deleteVariant(removed.id) }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (inUse: IllegalStateException) {
-                val body = VariantBody(removed.sku, removed.color, removed.size, removed.price, removed.stockQuantity, false)
-                client.call { api.updateVariant(removed.id, body) }
-            }
+            client.call { api.deleteVariant(removed.id) }
         }
     }
-
-    private fun skuOf(variant: Variant, index: Int): String =
-        variant.sku.trim().ifBlank { "SP${System.currentTimeMillis()}-${index + 1}" }
 
     private fun relativeImageUrl(url: String?): String? {
         if (url.isNullOrBlank()) return null
@@ -142,20 +143,19 @@ class ApiProductRepository(private val client: ApiClient, scope: CoroutineScope)
         val variant = sellerProducts.values.flatMap { product -> product.variants }
             .find { item -> item.id.toString() == variantId }
         checkNotNull(variant) { "Không tìm thấy biến thể trong gian hàng của bạn." }
-        val body = VariantBody(variant.sku, variant.color, variant.size, variant.price, available, variant.isActive)
-        client.call { api.updateVariant(variant.id, body) }
+        client.call { api.updateVariant(variant.id, variant.toBody(available)) }
         refresh()
     }
 
-    override suspend fun registerShop(ownerEmail: String, name: String, description: String) {
+    override suspend fun registerShop(ownerEmail: String, name: String) {
         check(name.isNotBlank()) { "Vui lòng nhập tên gian hàng." }
-        client.call { api.registerShop(ShopBody(name.trim(), description.trim().ifBlank { null })) }
+        client.call { api.registerShop(ShopBody(name.trim())) }
         refresh()
     }
 
     override suspend fun updateShop(shop: Shop) {
         check(shop.name.isNotBlank()) { "Vui lòng nhập tên gian hàng." }
-        client.call { api.updateShop(ShopBody(shop.name.trim(), shop.description.trim().ifBlank { null })) }
+        client.call { api.updateShop(ShopBody(shop.name.trim())) }
         refresh()
     }
 

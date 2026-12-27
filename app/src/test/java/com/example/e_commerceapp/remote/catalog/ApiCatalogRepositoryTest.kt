@@ -111,6 +111,10 @@ class ApiCatalogRepositoryTest {
         assertEquals("P08-TC", standard.sku)
         assertEquals(219000L, standard.price)
         assertEquals(20, standard.stock)
+        assertEquals("", standard.color)
+        assertEquals("", standard.size)
+        assertEquals(server.url("/images/product_thermos.jpg").toString(), standard.imageUrl)
+        assertEquals(server.url("/images/product_thermos_premium.jpg").toString(), thermos.variants[1].imageUrl)
         assertTrue(repository.stockUsed.value.isEmpty())
 
         assertTrue(requests.none { request -> request.url.encodedPath.startsWith("/seller") || request.url.encodedPath.startsWith("/admin") })
@@ -181,13 +185,16 @@ class ApiCatalogRepositoryTest {
         assertEquals(5L, body["categoryId"]!!.jsonPrimitive.long)
         assertEquals("Khăn len", body["name"]!!.jsonPrimitive.content)
         val variants = body["variants"]!!.jsonArray.map { item -> item.jsonObject }
-        assertEquals("Tiêu chuẩn", variants[0]["size"]!!.jsonPrimitive.content)
+        assertEquals("Tiêu chuẩn", variants[0]["label"]!!.jsonPrimitive.content)
         assertNull(variants[0]["color"])
+        assertNull(variants[0]["size"])
+        assertNull(variants[0]["isActive"])
         assertEquals("KHAN-TC", variants[0]["sku"]!!.jsonPrimitive.content)
         assertEquals(3L, variants[0]["stockQuantity"]!!.jsonPrimitive.long)
+        assertEquals("Mặc định", variants[1]["label"]!!.jsonPrimitive.content)
         assertEquals("Đỏ", variants[1]["color"]!!.jsonPrimitive.content)
         assertEquals("L", variants[1]["size"]!!.jsonPrimitive.content)
-        assertTrue(variants[1]["sku"]!!.jsonPrimitive.content.isNotBlank())
+        assertNull(variants[1]["sku"])
     }
 
     @Test
@@ -195,8 +202,8 @@ class ApiCatalogRepositoryTest {
         signInAsSeller()
         val toteJson = Json.parseToJsonElement(CatalogFixtures.SELLER_PRODUCTS).jsonArray.first().toString()
         routes["PUT /seller/products/2"] = json(toteJson)
-        routes["PUT /seller/variants/3"] = json("""{"id":3,"productId":2,"sku":"P02-TC","color":null,"size":"Tiêu chuẩn","label":"Tiêu chuẩn","price":199000,"stockQuantity":7,"isActive":true}""")
-        routes["POST /seller/products/2/variants"] = json("""{"id":30,"productId":2,"sku":"P02-XL","color":null,"size":"Lớn","label":"Lớn","price":250000,"stockQuantity":4,"isActive":true}""", 201)
+        routes["PUT /seller/variants/3"] = json("""{"id":3,"productId":2,"sku":"P02-TC","label":"Tiêu chuẩn","color":null,"size":null,"price":199000,"stockQuantity":7,"imageUrl":"/images/product_tote_bag.jpg"}""")
+        routes["POST /seller/products/2/variants"] = json("""{"id":30,"productId":2,"sku":"P02-XL","label":"Lớn","color":null,"size":null,"price":250000,"stockQuantity":4,"imageUrl":"/images/product_tote_bag.jpg"}""", 201)
         routes["DELETE /seller/variants/4"] = MockResponse.Builder().code(204).build()
         val repository = ApiProductRepository(client("token"), scope)
         repository.refresh()
@@ -215,11 +222,83 @@ class ApiCatalogRepositoryTest {
             listOf("PUT /seller/products/2", "PUT /seller/variants/3", "POST /seller/products/2/variants", "DELETE /seller/variants/4"),
             writes()
         )
-        assertEquals("/images/product_tote_bag.jpg", bodyOf("PUT", "/seller/products/2")["imageUrl"]!!.jsonPrimitive.content)
+        assertNull(bodyOf("PUT", "/seller/products/2")["imageUrl"])
         val variantBody = bodyOf("PUT", "/seller/variants/3")
         assertEquals(199000L, variantBody["price"]!!.jsonPrimitive.long)
         assertEquals(7L, variantBody["stockQuantity"]!!.jsonPrimitive.long)
-        assertEquals("Tiêu chuẩn", variantBody["size"]!!.jsonPrimitive.content)
+        assertEquals("Tiêu chuẩn", variantBody["label"]!!.jsonPrimitive.content)
+        assertEquals("P02-TC", variantBody["sku"]!!.jsonPrimitive.content)
+        assertNull(variantBody["isActive"])
+        assertEquals("/images/product_tote_bag.jpg", variantBody["imageUrl"]!!.jsonPrimitive.content)
+        val addedBody = bodyOf("POST", "/seller/products/2/variants")
+        assertEquals("Lớn", addedBody["label"]!!.jsonPrimitive.content)
+        assertEquals("/images/product_tote_bag.jpg", addedBody["imageUrl"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun keepingProductImageKeepsPremiumVariantImage() = runBlocking {
+        signInAsSeller()
+        val toteJson = Json.parseToJsonElement(CatalogFixtures.SELLER_PRODUCTS).jsonArray.first().toString()
+        routes["PUT /seller/products/2"] = json(toteJson)
+        routes["PUT /seller/variants/3"] = json("""{"id":3,"productId":2,"sku":"P02-TC","label":"Tiêu chuẩn","price":189000,"stockQuantity":19}""")
+        routes["PUT /seller/variants/4"] = json("""{"id":4,"productId":2,"sku":"P02-CC","label":"Cao cấp","price":289000,"stockQuantity":8}""")
+        val repository = ApiProductRepository(client("token"), scope)
+        repository.refresh()
+
+        val tote = repository.products.value.first { product -> product.id == "2" }
+        repository.saveProduct(tote.copy(name = "Túi tote Everyday 2"))
+
+        assertEquals("/images/product_tote_bag_premium.jpg", bodyOf("PUT", "/seller/variants/4")["imageUrl"]!!.jsonPrimitive.content)
+        assertTrue(writes().none { write -> write.startsWith("DELETE") })
+    }
+
+    @Test
+    fun changingProductImageUpdatesEveryVariantImage() = runBlocking {
+        signInAsSeller()
+        val toteJson = Json.parseToJsonElement(CatalogFixtures.SELLER_PRODUCTS).jsonArray.first().toString()
+        routes["PUT /seller/products/2"] = json(toteJson)
+        routes["PUT /seller/variants/3"] = json("""{"id":3,"productId":2,"sku":"P02-TC","label":"Tiêu chuẩn","price":189000,"stockQuantity":19}""")
+        routes["PUT /seller/variants/4"] = json("""{"id":4,"productId":2,"sku":"P02-CC","label":"Cao cấp","price":289000,"stockQuantity":8}""")
+        val repository = ApiProductRepository(client("token"), scope)
+        repository.refresh()
+
+        val tote = repository.products.value.first { product -> product.id == "2" }
+        repository.saveProduct(tote.copy(imageUrl = "https://cdn.example.com/tote.jpg"))
+
+        assertEquals("https://cdn.example.com/tote.jpg", bodyOf("PUT", "/seller/products/2")["imageUrl"]!!.jsonPrimitive.content)
+        assertEquals("https://cdn.example.com/tote.jpg", bodyOf("PUT", "/seller/variants/4")["imageUrl"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun deletingVariantInUseShowsServerError() = runBlocking {
+        signInAsSeller()
+        val toteJson = Json.parseToJsonElement(CatalogFixtures.SELLER_PRODUCTS).jsonArray.first().toString()
+        routes["PUT /seller/products/2"] = json(toteJson)
+        routes["PUT /seller/variants/3"] = json("""{"id":3,"productId":2,"sku":"P02-TC","label":"Tiêu chuẩn","price":189000,"stockQuantity":19}""")
+        routes["DELETE /seller/variants/4"] = json("""{"error":{"code":"BUSINESS_RULE","message":"Biến thể đã có trong đơn hàng"}}""", 400)
+        val repository = ApiProductRepository(client("token"), scope)
+        repository.refresh()
+
+        val tote = repository.products.value.first { product -> product.id == "2" }
+        val error = runCatching { repository.saveProduct(tote.copy(variants = tote.variants.take(1))) }.exceptionOrNull()
+        assertEquals("Biến thể đã có trong đơn hàng", error?.message)
+        assertTrue(writes().none { write -> write == "PUT /seller/variants/4" })
+    }
+
+    @Test
+    fun registerAndUpdateShopSendOnlyName() = runBlocking {
+        signInAsSeller()
+        routes["PUT /seller/shop"] = json(CatalogFixtures.SELLER_SHOP)
+        routes["POST /seller/shop"] = json(CatalogFixtures.SELLER_SHOP, 201)
+        val repository = ApiProductRepository(client("token"), scope)
+        repository.refresh()
+
+        repository.updateShop(Shop(id = "2", name = " Mộc Studio Mới "))
+        repository.registerShop("minhanh@example.com", "Shop thứ hai")
+
+        assertEquals(setOf("name"), bodyOf("PUT", "/seller/shop").keys)
+        assertEquals("Mộc Studio Mới", bodyOf("PUT", "/seller/shop")["name"]!!.jsonPrimitive.content)
+        assertEquals(setOf("name"), bodyOf("POST", "/seller/shop").keys)
     }
 
     @Test
@@ -258,11 +337,10 @@ class ApiCatalogRepositoryTest {
         assertEquals("1", voucher.id)
         assertEquals("MOC10", voucher.code)
         assertEquals("2", voucher.shopId)
-        assertEquals(DiscountType.PERCENT, voucher.type)
-        assertEquals(10L, voucher.value)
-        assertEquals(50000L, voucher.maxDiscount)
+        assertEquals(10000L, voucher.value)
         assertEquals(150000L, voucher.minOrderValue)
-        assertTrue(voucher.active)
+        assertEquals(10000L, voucher.discountFor(300000))
+        assertEquals(5000L, voucher.discountFor(5000))
         assertEquals("2026-12-12", voucher.startDate)
         assertEquals("2027-12-13", voucher.endDate)
         val body = bodyOf("POST", "/vouchers/validate")
@@ -293,7 +371,11 @@ class ApiCatalogRepositoryTest {
 
         assertEquals(listOf("PUT /seller/vouchers/1"), writes())
         val body = bodyOf("PUT", "/seller/vouchers/1")
-        assertEquals("percent", body["discountType"]!!.jsonPrimitive.content)
+        assertEquals(
+            setOf("code", "discountValue", "minOrderValue", "startAt", "endAt", "usageLimit"),
+            body.keys
+        )
+        assertEquals(10000L, body["discountValue"]!!.jsonPrimitive.long)
         assertEquals("2027-01-31T23:59:59+07:00", body["endAt"]!!.jsonPrimitive.content)
         assertEquals("${moc10.startDate}T00:00:00+07:00", body["startAt"]!!.jsonPrimitive.content)
         assertEquals(200L, body["usageLimit"]!!.jsonPrimitive.long)

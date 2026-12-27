@@ -65,7 +65,7 @@ class MockProductRepository(private val store: MockStore) : ProductRepository {
         }
     }
 
-    override suspend fun registerShop(ownerEmail: String, name: String, description: String) {
+    override suspend fun registerShop(ownerEmail: String, name: String) {
         check(name.isNotBlank()) { "Vui lòng nhập tên gian hàng." }
         check(store.shops.value.none { shop -> shop.ownerEmail.equals(ownerEmail, ignoreCase = true) }) {
             "Mỗi tài khoản chỉ được mở một gian hàng."
@@ -74,7 +74,7 @@ class MockProductRepository(private val store: MockStore) : ProductRepository {
             "Tên gian hàng đã tồn tại."
         }
         store.shops.value = store.shops.value +
-            Shop(store.newId("shop"), name.trim(), ownerEmail, description.trim(), ShopStatus.PENDING)
+            Shop(store.newId("shop"), name.trim(), ownerEmail, ShopStatus.PENDING)
     }
 
     override suspend fun updateShop(shop: Shop) {
@@ -83,7 +83,7 @@ class MockProductRepository(private val store: MockStore) : ProductRepository {
             "Tên gian hàng đã tồn tại."
         }
         val old = store.shops.value.find { item -> item.id == shop.id } ?: return
-        val updated = old.copy(name = shop.name.trim(), description = shop.description.trim())
+        val updated = old.copy(name = shop.name.trim())
         store.shops.value = store.shops.value.map { item -> if (item.id == shop.id) updated else item }
         store.products.value = store.products.value.map { product ->
             if (product.shopId == shop.id) product.copy(shop = updated.name) else product

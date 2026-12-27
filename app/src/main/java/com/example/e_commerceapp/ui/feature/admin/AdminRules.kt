@@ -57,41 +57,29 @@ fun isIsoDate(text: String): Boolean {
 data class VoucherForm(
     val id: String = "",
     val code: String = "",
-    val type: DiscountType = DiscountType.FIXED,
     val value: String = "",
-    val maxDiscount: String = "",
     val minOrderValue: String = "0",
     val startDate: String = "",
     val endDate: String = "",
     val usageLimit: String = "",
-    val usedCount: Int = 0,
-    val active: Boolean = true
+    val usedCount: Int = 0
 )
 
 fun voucherFormOf(voucher: Voucher) = VoucherForm(
     id = voucher.id,
     code = voucher.code,
-    type = voucher.type,
     value = voucher.value.toString(),
-    maxDiscount = voucher.maxDiscount?.toString() ?: "",
     minOrderValue = voucher.minOrderValue.toString(),
     startDate = voucher.startDate,
     endDate = voucher.endDate,
     usageLimit = voucher.usageLimit.toString(),
-    usedCount = voucher.usedCount,
-    active = voucher.active
+    usedCount = voucher.usedCount
 )
 
 fun voucherFromForm(form: VoucherForm): Voucher {
     val value = form.value.trim().toLongOrNull()
-    checkNotNull(value) { "Giá trị giảm phải là số nguyên." }
-    val maxText = form.maxDiscount.trim()
-    var maxDiscount: Long? = null
-    if (maxText.isNotEmpty()) {
-        maxDiscount = maxText.toLongOrNull()
-        checkNotNull(maxDiscount) { "Giảm tối đa phải là số nguyên." }
-        check(maxDiscount > 0) { "Giảm tối đa phải lớn hơn 0." }
-    }
+    checkNotNull(value) { "Số tiền giảm phải là số nguyên." }
+    check(value > 0) { "Số tiền giảm phải lớn hơn 0." }
     val minOrder = form.minOrderValue.trim().ifEmpty { "0" }.toLongOrNull()
     checkNotNull(minOrder) { "Đơn tối thiểu phải là số nguyên." }
     check(minOrder >= 0) { "Đơn tối thiểu không được âm." }
@@ -106,15 +94,12 @@ fun voucherFromForm(form: VoucherForm): Voucher {
         id = form.id,
         code = form.code.trim().uppercase(),
         shopId = null,
-        type = form.type,
         value = value,
-        maxDiscount = if (form.type == DiscountType.PERCENT) maxDiscount else null,
         minOrderValue = minOrder,
         startDate = startDate,
         endDate = endDate,
         usageLimit = usageLimit,
-        usedCount = form.usedCount,
-        active = form.active
+        usedCount = form.usedCount
     )
 }
 

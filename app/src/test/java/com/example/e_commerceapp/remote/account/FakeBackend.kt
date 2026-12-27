@@ -8,17 +8,17 @@ class FakeBackend : Dispatcher() {
     val requests = mutableListOf<String>()
     var role = "customer"
     val addresses = mutableListOf(
-        Addr(1, "Nhà riêng", "12 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM", true),
-        Addr(2, "Cơ quan", "227 Nguyễn Văn Cừ, Quận 5, TP.HCM", false)
+        Addr("12 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM", true),
+        Addr("227 Nguyễn Văn Cừ, Quận 5, TP.HCM", false)
     )
     var cartQuantity = 0
     var stock = 2
-    private var nextAddressId = 3L
 
-    data class Addr(val id: Long, val label: String, val line: String, val isDefault: Boolean)
+    data class Addr(val name: String, val isDefault: Boolean)
 
     override fun dispatch(request: RecordedRequest): MockResponse {
         val path = request.url.encodedPath
+        val segments = request.url.pathSegments
         val body = request.body?.utf8().orEmpty()
         synchronized(requests) { requests += "${request.method} $path $body".trim() }
         val signedIn = request.headers["Authorization"] == "Bearer $TOKEN"
@@ -38,25 +38,35 @@ class FakeBackend : Dispatcher() {
                     else error(400, "BAD_REQUEST", "Mật khẩu cũ không đúng")
                 path == "/addresses" && request.method == "GET" -> ok(addressesJson())
                 path == "/addresses" && request.method == "POST" -> {
+                    val name = Regex("\"addressLine\":\"([^\"]*)\"").find(body)!!.groupValues[1]
+                    if (addresses.any { it.name == name }) return error(400, "BUSINESS_RULE", "Địa chỉ đã tồn tại")
                     val makeDefault = addresses.isEmpty() || body.contains("\"isDefault\":true")
                     if (makeDefault) replaceAll { it.copy(isDefault = false) }
-                    val added = Addr(nextAddressId++, "Mới", "1 Lê Lợi", makeDefault)
+                    val added = Addr(name, makeDefault)
                     addresses += added
                     ok(addrJson(added), 201)
                 }
-                path.matches(Regex("/addresses/\\d+/default")) -> {
-                    val id = path.split("/")[2].toLong()
-                    if (addresses.none { it.id == id }) return error(404, "NOT_FOUND", "Không tìm thấy địa chỉ")
-                    replaceAll { it.copy(isDefault = it.id == id) }
-                    ok(addrJson(addresses.first { it.id == id }))
+                segments.size == 3 && segments[0] == "addresses" && segments[2] == "default" -> {
+                    val name = segments[1]
+                    if (addresses.none { it.name == name }) return error(404, "NOT_FOUND", "Không tìm thấy địa chỉ")
+                    replaceAll { it.copy(isDefault = it.name == name) }
+                    ok(addrJson(addresses.first { it.name == name }))
                 }
-                path.matches(Regex("/addresses/\\d+")) && request.method == "DELETE" -> {
-                    val id = path.split("/")[2].toLong()
-                    val removed = addresses.first { it.id == id }
+                segments.size == 2 && segments[0] == "addresses" && request.method == "PUT" -> {
+                    val name = segments[1]
+                    val old = addresses.firstOrNull { it.name == name } ?: return error(404, "NOT_FOUND", "Không tìm thấy địa chỉ")
+                    val newName = Regex("\"addressLine\":\"([^\"]*)\"").find(body)!!.groupValues[1]
+                    val updated = old.copy(name = newName)
+                    replaceAll { if (it.name == name) updated else it }
+                    ok(addrJson(updated))
+                }
+                segments.size == 2 && segments[0] == "addresses" && request.method == "DELETE" -> {
+                    val name = segments[1]
+                    val removed = addresses.first { it.name == name }
                     addresses.remove(removed)
                     if (removed.isDefault && addresses.isNotEmpty()) {
-                        val first = addresses.minOf { it.id }
-                        replaceAll { it.copy(isDefault = it.id == first) }
+                        val first = addresses.minOf { it.name }
+                        replaceAll { it.copy(isDefault = it.name == first) }
                     }
                     MockResponse.Builder().code(204).build()
                 }
@@ -86,15 +96,15 @@ class FakeBackend : Dispatcher() {
         """{"id":1,"username":"minhanh","email":"minhanh@example.com","phone":"0901234567","fullName":"Nguyễn Minh Anh","role":"$role","isSeller":true,"status":"active","shop":{"id":2,"name":"Mộc Studio","status":"active"},"createdAt":"2026-12-13T06:36:34.537Z"}"""
 
     private fun addrJson(a: Addr): String =
-        """{"id":${a.id},"label":"${a.label}","recipientName":"Nguyễn Minh Anh","recipientPhone":"0901234567","addressLine":"${a.line}","isDefault":${a.isDefault}}"""
+        """{"id":"${a.name}","addressLine":"${a.name}","isDefault":${a.isDefault}}"""
 
     private fun addressesJson(): String =
-        addresses.sortedWith(compareBy({ !it.isDefault }, { it.id })).joinToString(",", "[", "]") { addrJson(it) }
+        addresses.sortedWith(compareBy({ !it.isDefault }, { it.name })).joinToString(",", "[", "]") { addrJson(it) }
 
     private fun cartJson(): String {
         if (cartQuantity == 0) return """{"shops":[],"total":0}"""
         val total = 690000L * cartQuantity
-        return """{"shops":[{"shopId":1,"shopName":"Sound House","items":[{"variantId":1,"productId":1,"productName":"Tai nghe không dây Studio","imageUrl":"/images/product_headphones.jpg","sku":"P01-TC","color":null,"size":"Tiêu chuẩn","label":"Tiêu chuẩn","price":690000,"categoryId":7,"categoryName":"Âm thanh","quantity":$cartQuantity,"stockQuantity":$stock,"lineTotal":$total,"available":true}],"subtotal":$total}],"total":$total}"""
+        return """{"shops":[{"shopId":1,"shopName":"Sound House","items":[{"variantId":1,"productId":1,"productName":"Tai nghe không dây Studio","imageUrl":"/images/product_headphones.jpg","sku":"P01-TC","label":"Tiêu chuẩn","color":null,"size":null,"price":690000,"categoryId":7,"categoryName":"Âm thanh","quantity":$cartQuantity,"stockQuantity":$stock,"lineTotal":$total,"available":true}],"subtotal":$total}],"total":$total}"""
     }
 
     private fun ok(json: String, code: Int = 200): MockResponse =

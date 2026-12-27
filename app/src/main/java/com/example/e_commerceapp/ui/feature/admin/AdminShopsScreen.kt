@@ -91,7 +91,6 @@ private fun ShopRow(shop: Shop, productCount: Int, onAction: (ShopAction) -> Uni
         }
         AdminBadge(shop.status.label, shopTone(shop.status))
         AdminSupporting("Chủ shop: ${shop.ownerEmail}")
-        if (shop.description.isNotBlank()) AdminSupporting(shop.description)
         Text("$productCount sản phẩm", style = MaterialTheme.typography.labelLarge)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -36,7 +36,7 @@ fun paymentStatusOf(value: String): PaymentStatus =
 
 fun PaymentMethod.apiValue(): String = name.lowercase(Locale.US)
 
-fun OrderDto.toOrder(timeZone: TimeZone = TimeZone.getDefault()): Order {
+fun OrderDto.toOrder(timeZone: TimeZone = TimeZone.getDefault(), imageUrl: (String?) -> String? = { it }): Order {
     val payment = payments.maxByOrNull { item -> item.id }
     return Order(
         id = orderCode(id),
@@ -51,10 +51,12 @@ fun OrderDto.toOrder(timeZone: TimeZone = TimeZone.getDefault()): Order {
                 quantity = item.quantity,
                 productId = item.productId.toString(),
                 variantId = item.variantId.toString(),
-                rating = item.rating
+                rating = item.rating,
+                imageUrl = imageUrl(item.imageUrl),
+                commissionRate = item.commissionRate
             )
         },
-        address = "$recipientName - $recipientPhone - $shippingAddress",
+        address = shippingAddress,
         shopId = shopId.toString(),
         customerEmail = customerEmail.orEmpty(),
         shippingFee = shippingFee,
@@ -62,8 +64,7 @@ fun OrderDto.toOrder(timeZone: TimeZone = TimeZone.getDefault()): Order {
         voucherCode = voucherCode,
         paymentMethod = payment?.let { item -> paymentMethodOf(item.method) } ?: PaymentMethod.COD,
         paymentStatus = payment?.let { item -> paymentStatusOf(item.status) } ?: PaymentStatus.PENDING,
-        shipment = shipment?.let { item -> Shipment(item.carrierId.toString(), item.carrierName, item.trackingCode) },
-        cancelReason = cancelReason
+        shipment = shipment?.let { item -> Shipment(item.carrierId.toString(), item.carrierName, item.trackingCode) }
     )
 }
 
@@ -85,4 +86,4 @@ fun AdminUserDto.toUserAccount(): UserAccount = UserAccount(
     locked = status == "locked"
 )
 
-fun CarrierDto.toCarrier(): ShippingCarrier = ShippingCarrier(id.toString(), name, isActive)
+fun CarrierDto.toCarrier(): ShippingCarrier = ShippingCarrier(id.toString(), name)

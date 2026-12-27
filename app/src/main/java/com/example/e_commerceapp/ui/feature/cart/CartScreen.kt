@@ -229,10 +229,10 @@ private fun AddressPicker(
                             )
                         )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
-                            Text(address.label + if (address.isDefault) " (mặc định)" else "", style = MaterialTheme.typography.titleSmall)
-                            Text(address.recipientName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                            Text(address.phone, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(address.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(address.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                            if (address.isDefault) {
+                                Text("Mặc định", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
                 }
@@ -324,7 +324,7 @@ private fun ConfirmCheckoutDialog(
         title = { Text("Xác nhận đặt hàng?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Text("Giao đến: ${address?.fullText ?: "chưa chọn"}")
+                Text("Giao đến: ${address?.line ?: "chưa chọn"}")
                 Text("$orderCount đơn hàng")
                 Text(money(total), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             }

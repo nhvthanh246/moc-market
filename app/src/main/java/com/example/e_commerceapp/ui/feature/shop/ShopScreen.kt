@@ -29,12 +29,7 @@ fun ShopScreen(shop: Shop?, shopProducts: List<Product>, stats: Map<String, Prod
             verticalArrangement = Arrangement.spacedBy(Space.lg)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Text(shop.name, style = MaterialTheme.typography.headlineMedium)
-                    if (shop.description.isNotBlank()) {
-                        Text(shop.description, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                Text(shop.name, style = MaterialTheme.typography.headlineMedium)
             }
             item {
                 Text("${shopProducts.size} sản phẩm đang bán", style = MaterialTheme.typography.titleLarge)

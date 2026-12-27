@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.e_commerceapp.core.model.*
 import com.example.e_commerceapp.core.util.money
+import com.example.e_commerceapp.core.util.todayIso
 import com.example.e_commerceapp.ui.components.Space
 import com.example.e_commerceapp.ui.theme.MarketComponentDefaults
 
@@ -29,7 +30,7 @@ fun SellerScreen(
     stockUsed: Map<String, Int>,
     orders: List<Order>,
     vouchers: List<Voucher>,
-    onRegisterShop: (String, String) -> Unit,
+    onRegisterShop: (String) -> Unit,
     onOpen: (SellerSection) -> Unit
 ) {
     Column(
@@ -48,9 +49,8 @@ fun SellerScreen(
 }
 
 @Composable
-private fun RegisterShopForm(onRegisterShop: (String, String) -> Unit) {
+private fun RegisterShopForm(onRegisterShop: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
     Text("Đăng ký mở gian hàng", style = MaterialTheme.typography.headlineMedium)
     Text("Tài khoản này chưa có gian hàng. Gửi đăng ký để Admin duyệt, sau đó bạn có thể bắt đầu bán.")
     OutlinedTextField(
@@ -60,14 +60,7 @@ private fun RegisterShopForm(onRegisterShop: (String, String) -> Unit) {
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
-    OutlinedTextField(
-        value = description,
-        onValueChange = { description = it },
-        label = { Text("Mô tả") },
-        minLines = 3,
-        modifier = Modifier.fillMaxWidth()
-    )
-    Button(onClick = { onRegisterShop(name, description) }, modifier = Modifier.fillMaxWidth()) {
+    Button(onClick = { onRegisterShop(name) }, modifier = Modifier.fillMaxWidth()) {
         Text("Gửi đăng ký")
     }
 }
@@ -113,13 +106,13 @@ private fun SellerDashboard(
     val toShipCount = orders.count { order -> order.status == OrderStatus.CONFIRMED }
     val sellingCount = products.count { product -> product.status == ProductStatus.ACTIVE }
     val lowStockCount = lowStockItems(products, stockUsed).size
-    val activeVoucherCount = vouchers.count { voucher -> voucher.active }
+    val today = todayIso()
+    val activeVoucherCount = vouchers.count { voucher ->
+        voucher.remaining > 0 && today >= voucher.startDate && today <= voucher.endDate
+    }
 
     Text("Gian hàng ${shop.name}", style = MaterialTheme.typography.headlineMedium)
     Text(shop.status.label, color = MaterialTheme.colorScheme.primary)
-    if (shop.description.isNotBlank()) {
-        Text(shop.description, style = MaterialTheme.typography.bodyMedium)
-    }
 
     Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
         CountCard("Đang bán", "$sellingCount/${products.size}", Modifier.weight(1f))
@@ -153,9 +146,8 @@ private fun CountCard(title: String, value: String, modifier: Modifier = Modifie
 }
 
 @Composable
-fun EditShopScreen(shop: Shop, onSave: (String, String) -> Unit) {
+fun EditShopScreen(shop: Shop, onSave: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(shop.name) }
-    var description by rememberSaveable { mutableStateOf(shop.description) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.page),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -168,14 +160,7 @@ fun EditShopScreen(shop: Shop, onSave: (String, String) -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
-            value = description,
-            onValueChange = { description = it },
-            label = { Text("Mô tả") },
-            minLines = 3,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(onClick = { onSave(name, description) }, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onSave(name) }, modifier = Modifier.fillMaxWidth()) {
             Text("Lưu")
         }
     }

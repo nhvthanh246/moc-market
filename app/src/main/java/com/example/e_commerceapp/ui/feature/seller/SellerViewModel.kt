@@ -37,15 +37,15 @@ class SellerViewModel(
         findShopOf(productRepository.shops.value, accountRepository.account.value.profile.email)
     )
 
-    fun registerShop(name: String, description: String) {
+    fun registerShop(name: String) {
         val email = account.value.profile.email
-        runAction { productRepository.registerShop(email, name, description) }
+        runAction { productRepository.registerShop(email, name) }
     }
 
-    fun updateShop(name: String, description: String, onSuccess: () -> Unit) {
+    fun updateShop(name: String, onSuccess: () -> Unit) {
         val currentShop = shop.value ?: return
         runAction {
-            productRepository.updateShop(currentShop.copy(name = name, description = description))
+            productRepository.updateShop(currentShop.copy(name = name))
             onSuccess()
         }
     }
@@ -95,6 +95,10 @@ class SellerViewModel(
         runAction { orderRepository.markDelivered(orderId) }
     }
 
+    fun markFailed(orderId: String) {
+        runAction { orderRepository.markFailed(orderId) }
+    }
+
     fun saveVoucher(voucher: Voucher, onSuccess: () -> Unit) {
         val currentShop = shop.value ?: return
         runAction {
@@ -103,9 +107,5 @@ class SellerViewModel(
             voucherRepository.saveVoucher(voucher.copy(shopId = currentShop.id))
             onSuccess()
         }
-    }
-
-    fun setVoucherActive(voucherId: String, active: Boolean) {
-        runAction { voucherRepository.setVoucherActive(voucherId, active) }
     }
 }

@@ -46,7 +46,7 @@ class ProfileAddressTest {
         val account = AppContainer().account
         account.login(MockData.DEMO_EMAIL, MockData.DEMO_PASSWORD)
         account.addresses.value.toList().forEach { account.deleteAddress(it.id) }
-        val address = Address("", "Nhà", "Người nhận", "0901234567", "Địa chỉ đầu")
+        val address = Address("", "Địa chỉ đầu")
         account.saveAddress(address)
         assertEquals("Địa chỉ đầu", account.account.value.profile.address)
         account.saveAddress(address.copy(line = "Địa chỉ phụ"))
@@ -85,7 +85,7 @@ class ProfileAddressTest {
         account.register("Người mới", "new@example.com", "0900000091", "123456")
         assertTrue(account.addresses.value.isEmpty())
         assertEquals("", account.account.value.profile.address)
-        val mine = Address("", "Nhà mới", "Người mới", "0900000091", "Địa chỉ riêng")
+        val mine = Address("", "Địa chỉ riêng")
         account.saveAddress(mine)
         val saved = account.addresses.value.single()
         assertTrue(saved.isDefault)
@@ -118,14 +118,14 @@ class ProfileAddressTest {
         val account = container.account
         account.login(MockData.DEMO_EMAIL, MockData.DEMO_PASSWORD)
         account.register("Người mới", "new@example.com", "0900000091", "123456")
-        val address = Address("", "Nhà", "Người mới", "0900000091", "Địa chỉ riêng")
+        val address = Address("", "Địa chỉ riêng")
         account.saveAddress(address)
         val product = container.products.products.value.first()
         container.cart.add(product, product.variants.first())
         container.orders.checkout(com.example.e_commerceapp.data.repository.CheckoutOptions())
         val order = container.orders.orders.value.first()
         assertEquals("new@example.com", order.customerEmail)
-        assertEquals(address.fullText, order.address)
+        assertEquals(address.line, order.address)
     }
 
     @Test fun modelDefaultsContainNoDemoIdentity() {

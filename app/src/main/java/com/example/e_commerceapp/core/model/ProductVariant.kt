@@ -7,5 +7,6 @@ data class Variant(
     val stock: Int,
     val sku: String = "",
     val color: String = "",
-    val size: String = ""
+    val size: String = "",
+    val imageUrl: String? = null
 )

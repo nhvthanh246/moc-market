@@ -50,7 +50,7 @@ fun revenueByMonth(orders: List<Order>): List<RevenueRow> {
 
 fun bestSellers(orders: List<Order>, limit: Int = 5): List<BestSeller> {
     val soldItems = orders
-        .filter { order -> order.status != OrderStatus.CANCELLED }
+        .filter { order -> order.status != OrderStatus.CANCELLED && order.status != OrderStatus.FAILED }
         .flatMap { order -> order.items }
     val groups = soldItems.groupBy { item -> item.productId }
     val result = groups.map { (productId, items) ->
@@ -96,7 +96,7 @@ fun commission(orders: List<Order>, products: List<Product>, categories: List<Ca
         for (item in order.items) {
             val product = products.find { product -> product.id == item.productId }
             val category = categories.find { category -> category.id == product?.categoryId }
-            val rate = category?.commissionRate ?: DEFAULT_COMMISSION_RATE
+            val rate = item.commissionRate ?: category?.commissionRate ?: DEFAULT_COMMISSION_RATE
             total += item.lineTotal * rate
         }
     }

@@ -61,6 +61,12 @@ class SellerStatsTest {
     }
 
     @Test
+    fun bestSellersSkipFailedDeliveries() {
+        val failed = order("F", "07/12/2026", OrderStatus.FAILED, listOf(item("7", "Áo sơ mi", 300_000, 9)))
+        assertEquals(bestSellers(orders), bestSellers(orders + failed))
+    }
+
+    @Test
     fun bestSellersSkipCancelledOrders() {
         val best = bestSellers(orders)
         assertEquals("2", best[0].productId)

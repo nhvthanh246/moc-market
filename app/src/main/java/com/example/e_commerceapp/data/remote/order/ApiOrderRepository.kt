@@ -38,7 +38,7 @@ class ApiOrderRepository(private val client: ApiClient, private val scope: Corou
         return (own + shop.orEmpty() + all.orEmpty())
             .distinctBy { order -> order.id }
             .sortedByDescending { order -> order.id }
-            .map { order -> order.toOrder() }
+            .map { order -> order.toOrder(imageUrl = client::absoluteUrl) }
     }
 
     private suspend fun loadReviews(orders: List<Order>): List<Review> {
@@ -53,9 +53,8 @@ class ApiOrderRepository(private val client: ApiClient, private val scope: Corou
     private suspend fun reload() = ignoreErrors { refresh() }
 
     override suspend fun checkout(options: CheckoutOptions) {
-        val addressId = options.addressId?.toLongOrNull() ?: defaultAddressId()
         val body = CheckoutBody(
-            addressId = addressId,
+            addressId = options.addressId?.takeIf { id -> id.isNotBlank() },
             voucherCodes = options.voucherCodes.mapValues { entry -> entry.value.trim() }.filterValues { code -> code.isNotEmpty() },
             paymentMethods = options.paymentMethods.mapValues { entry -> entry.value.apiValue() }
         )
@@ -67,12 +66,6 @@ class ApiOrderRepository(private val client: ApiClient, private val scope: Corou
             }
         }
         reload()
-    }
-
-    private suspend fun defaultAddressId(): Long {
-        val addresses = client.call { api.addresses() }
-        val address = addresses.find { item -> item.isDefault } ?: addresses.firstOrNull()
-        return address?.id ?: throw IllegalStateException("Vui lòng thêm địa chỉ giao hàng trước khi đặt hàng.")
     }
 
     override suspend fun cancel(orderId: String, reason: String) {
@@ -113,6 +106,11 @@ class ApiOrderRepository(private val client: ApiClient, private val scope: Corou
 
     override suspend fun markDelivered(orderId: String) {
         client.call { api.deliver(orderNumber(orderId)) }
+        reload()
+    }
+
+    override suspend fun markFailed(orderId: String) {
+        client.call { api.fail(orderNumber(orderId)) }
         reload()
     }
 

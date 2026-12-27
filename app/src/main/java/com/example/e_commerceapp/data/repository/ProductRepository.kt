@@ -14,7 +14,7 @@ interface ProductRepository {
     suspend fun saveProduct(product: Product)
     suspend fun setProductStatus(productId: String, status: ProductStatus)
     suspend fun setAvailableStock(variantId: String, available: Int)
-    suspend fun registerShop(ownerEmail: String, name: String, description: String)
+    suspend fun registerShop(ownerEmail: String, name: String)
     suspend fun updateShop(shop: Shop)
 
     suspend fun setShopStatus(shopId: String, status: ShopStatus)

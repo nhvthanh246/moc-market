@@ -15,14 +15,14 @@ router.get('/admin/users', async (req, res) => {
   const add = (v) => { params.push(v); return `$${params.length}`; };
   if (req.query.q) {
     const p = add('%' + req.query.q + '%');
-    where.push(`(a.username ILIKE ${p} OR a.email ILIKE ${p} OR a.full_name ILIKE ${p} OR a.phone ILIKE ${p})`);
+    where.push(`(a.username ILIKE ${p} OR a.email ILIKE ${p} OR a.full_name ILIKE ${p} OR a.phone_number ILIKE ${p})`);
   }
   if (req.query.status) where.push(`a.status = ${add(req.query.status)}`);
   if (req.query.role) where.push(`a.role = ${add(req.query.role)}`);
 
   const rows = await db.query(
-    `SELECT a.account_id, a.username, a.email, a.phone, a.full_name, a.role, a.status, a.created_at,
-            s.shop_id, s.name AS shop_name, s.status AS shop_status
+    `SELECT a.account_id, a.username, a.email, a.phone_number, a.full_name, a.role, a.status, a.created_at,
+            s.shop_id, s.shop_name, s.status AS shop_status
        FROM accounts a LEFT JOIN shops s ON s.owner_id = a.account_id
       WHERE ${where.join(' AND ')}
       ORDER BY a.account_id LIMIT ${add(size)} OFFSET ${add(offset)}`,

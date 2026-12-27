@@ -10,13 +10,10 @@ data class OrderDto(
     val shopId: Long,
     val shopName: String = "",
     val status: String,
-    val recipientName: String = "",
-    val recipientPhone: String = "",
     val shippingAddress: String = "",
     val shippingFee: Long = 0,
     val discountAmount: Long = 0,
     val voucherCode: String? = null,
-    val cancelReason: String? = null,
     val createdAt: String = "",
     val items: List<OrderItemDto> = emptyList(),
     val payments: List<PaymentDto> = emptyList(),
@@ -31,7 +28,9 @@ data class OrderItemDto(
     val variantLabel: String = "",
     val unitPrice: Long,
     val quantity: Int,
-    val rating: Int? = null
+    val rating: Int? = null,
+    val imageUrl: String? = null,
+    val commissionRate: Double? = null
 )
 
 @Serializable
@@ -55,11 +54,8 @@ data class ReviewDto(
 )
 
 @Serializable
-data class OrderAddressDto(val id: Long, val isDefault: Boolean = false)
-
-@Serializable
 data class CheckoutBody(
-    val addressId: Long,
+    val addressId: String?,
     val voucherCodes: Map<String, String>,
     val paymentMethods: Map<String, String>
 )
@@ -91,7 +87,7 @@ data class AdminUserDto(
 data class AdminUserPageDto(val items: List<AdminUserDto> = emptyList())
 
 @Serializable
-data class CarrierDto(val id: Long, val name: String, val isActive: Boolean = true)
+data class CarrierDto(val id: Long, val name: String)
 
 @Serializable
-data class CarrierBody(val name: String, val isActive: Boolean)
+data class CarrierBody(val name: String)

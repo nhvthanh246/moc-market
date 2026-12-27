@@ -11,6 +11,5 @@ data class Shop(
     val id: String,
     val name: String,
     val ownerEmail: String = "",
-    val description: String = "",
     val status: ShopStatus = ShopStatus.ACTIVE
 )

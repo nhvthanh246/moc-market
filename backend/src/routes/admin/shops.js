@@ -22,7 +22,7 @@ router.get('/admin/shops', async (req, res) => {
     params
   );
   res.json(rows.map((s) => ({
-    id: s.shop_id, name: s.name, description: s.description, status: s.status, createdAt: s.created_at,
+    id: s.shop_id, name: s.shop_name, status: s.status, createdAt: s.created_at,
     ownerEmail: s.email, productCount: s.product_count,
     owner: { id: s.owner_id, username: s.username, email: s.email, fullName: s.full_name },
   })));
@@ -47,7 +47,7 @@ router.post('/admin/shops/:id/:action', async (req, res, next) => {
     throw badRequest(`Không thể ${action.label} gian hàng đang ở trạng thái ${shop.status}`);
   }
   const row = await db.queryOne('UPDATE shops SET status = $2 WHERE shop_id = $1 RETURNING *', [idParam(req), action.to]);
-  res.json({ id: row.shop_id, name: row.name, status: row.status });
+  res.json({ id: row.shop_id, name: row.shop_name, status: row.status });
 });
 
 module.exports = router;
