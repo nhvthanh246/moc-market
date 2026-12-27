@@ -143,7 +143,7 @@ test('chặn bán vượt tồn kho: không tạo đơn dở dang, kho giữ ngu
   const tooMany = await api.put(`/cart/items/${premium.id}`).set(lan).send({ quantity: 9 });
   assert.equal(tooMany.status, 400);
   assert.equal(tooMany.body.error.code, 'BUSINESS_RULE');
-  assert.match(tooMany.body.error.message, /ton kho/);
+  assert.match(tooMany.body.error.message, /tồn kho/);
 
   await api.put(`/cart/items/${premium.id}`).set(lan).send({ quantity: 8 }).expect(200);
   // Thêm 1 món của shop khác: đơn shop này phải bị rollback cùng
@@ -212,7 +212,7 @@ test('giỏ trống hoặc địa chỉ của người khác → lỗi', async (
   const other = await api.post('/orders/checkout').set(minhanh).send({ addressId: LAN_ADDRESS });
   assert.equal(other.status, 400);
   assert.equal(other.body.error.code, 'BUSINESS_RULE');
-  assert.match(other.body.error.message, /khong thuoc tai khoan/);
+  assert.match(other.body.error.message, /không thuộc tài khoản/);
   assert.equal((await api.post('/orders/checkout').set(minhanh).send({ addressId: 5 })).status, 400);
 });
 
